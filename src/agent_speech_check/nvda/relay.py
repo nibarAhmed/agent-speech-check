@@ -6,8 +6,9 @@ channel with the mode's key. Before it joins it makes two throwaway connections
 (a verified TLS attempt that fails, then a certificate fetch), so the relay
 accepts and forgets connections that fail or close early.
 
-The certificate and channel key are kept (`paths.relay_dir`), because NVDA pins
-the certificate's fingerprint and a user in watch mode trusts it once.
+The certificate and channel key are kept, because NVDA pins the certificate's
+fingerprint and its user trusts it once: per mode (`paths.relay_dir`), and in remote
+mode per other machine (`machine.Machine.folder`), whichever instance serves it.
 """
 
 from __future__ import annotations
@@ -110,6 +111,11 @@ def fingerprint(cert_path: Path) -> str:
 def server_context(cert_path: Path, key_path: Path) -> ssl.SSLContext:
     """The relay's TLS context. Fails if the key isn't the cert's own."""
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    _load(context, cert_path, key_path)
+    return context
+
+
+def _load(context: ssl.SSLContext, cert_path: Path, key_path: Path) -> None:
     try:
         # A password callback, so an encrypted key fails instead of OpenSSL asking on the console.
         context.load_cert_chain(cert_path, key_path, password=lambda: b"")
@@ -117,11 +123,10 @@ def server_context(cert_path: Path, key_path: Path) -> ssl.SSLContext:
         raise OperationalError(
             f"{key_path} is not the private key of the relay certificate", hint=_RELAY_FILE_HINT
         ) from None
-    return context
 
 
 def load_or_create(folder: Path) -> Credentials:
-    """The mode's relay cert and channel key, created on first use and then kept."""
+    """The relay cert and channel key kept in `folder`, created on first use."""
     try:
         return _load_or_create(folder)
     except OSError as error:
@@ -166,16 +171,19 @@ class Relay:
 
     def __init__(
         self,
-        credentials: Credentials,
+        credentials: Credentials | None,
         speech: SpeechLog,
         *,
         join_timeout_s: float = JOIN_TIMEOUT_S,
     ) -> None:
         self.join_timeout_s = join_timeout_s
-        self.credentials = credentials
+        self.credentials: Credentials | None = None
         self.speech = speech
         self.on_join: Callable[[], None] = lambda: None
-        self._ssl = server_context(credentials.cert, credentials.key)
+        # Every TLS handshake fails until `use` gives it a certificate.
+        self._ssl = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        if credentials is not None:
+            self.use(credentials)
         self._writer: asyncio.StreamWriter | None = None
         # Any failed connection, for `asc status`. Cleared when NVDA joins.
         self.last_error: str | None = None
@@ -185,6 +193,11 @@ class Relay:
         # apart from a stranger's, so it never lands here.
         self.losses: list[str | None] = []
         self.port = 0
+
+    def use(self, credentials: Credentials) -> None:
+        """Serve new connections with these. Remote mode knows them once it holds the machine."""
+        _load(self._ssl, credentials.cert, credentials.key)
+        self.credentials = credentials
 
     @property
     def connected(self) -> bool:
@@ -271,7 +284,8 @@ class Relay:
                 return False
             if isinstance(message, protocol.Join):
                 break
-        if message.channel != self.credentials.channel or message.connection_type != "slave":
+        expected = None if self.credentials is None else self.credentials.channel
+        if message.channel != expected or message.connection_type != "slave":
             self._failed(ProtocolError("refused a join with the wrong channel key or role"))
             writer.write(protocol.encode_error("incorrect_password"))
             await writer.drain()
@@ -335,11 +349,12 @@ class Relay:
         return text_gestures(text)
 
     def status_fields(self) -> dict[str, Any]:
+        credentials = self.credentials
         return {
             "host": HOST,
             "port": self.port,
-            "channel": self.credentials.channel,
-            "fingerprint": self.credentials.fingerprint,
+            "channel": None if credentials is None else credentials.channel,
+            "fingerprint": None if credentials is None else credentials.fingerprint,
         }
 
     async def run(self) -> None:

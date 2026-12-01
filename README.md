@@ -93,7 +93,7 @@ See [CONTRIBUTING.md](https://github.com/nibarAhmed/agent-speech-check/blob/main
 Speech can include passwords and private messages, and `asc` can press keys. [SECURITY.md](https://github.com/nibarAhmed/agent-speech-check/blob/main/SECURITY.md) lists what it promises and how to report a problem privately.
 
 - In `shared` mode and Windows `desktop` mode (when `asc` launches NVDA), keys go to your real desktop. Press `Control+Shift+Alt+F12` (configurable via `panic_key`) to release held keys and stop `asc` immediately.
-- Each mode's folder holds its relay certificate and channel key: keep it private.
+- Each mode's folder holds its relay certificate and channel key (remote mode's are in `machines`, one per other machine): keep them private.
 - Speech is never written to a log, but command output can contain it: treat it as sensitive.
 
 ## Documentation

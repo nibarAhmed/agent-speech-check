@@ -253,6 +253,8 @@ Connect the remote NVDA using the details from `asc status` (host
   NVDA's config folder (typically `%APPDATA%\nvda` for an installed NVDA) while
   NVDA is closed. Avoid `>` in Windows PowerShell 5.1, which writes UTF-16.
   Note that this replaces that NVDA's existing settings.
+- The key and certificate belong to the remote machine, not the instance: every
+  instance that reaches it uses the same ones, so its `nvda.ini` is set up once.
 - `asc launch` is refused: start the app on the remote machine
   yourself, then use `asc wait`.
 
@@ -855,6 +857,7 @@ asc uninstall --yes
 |---|---|
 | `%LOCALAPPDATA%\agent-speech-check\config.toml` | the settings (see [Configuration](#configuration)) |
 | `%LOCALAPPDATA%\agent-speech-check\<mode>\` | one mode's state file, `daemon.log`, and the relay certificate and channel key (shared mode uses watch mode's) |
+| `%LOCALAPPDATA%\agent-speech-check\machines\` | remote mode: which instance holds each other machine, and the relay certificate and channel key its NVDA joins with |
 | `%LOCALAPPDATA%\agent-speech-check\nvda\portable` | the portable NVDA that `asc get-nvda` makes |
 | `%LOCALAPPDATA%\agent-speech-check\instances\<name>\` | a [named instance's](#instances) `config.toml` and mode folders |
 | `%LOCALAPPDATA%\agent-speech-check\update\` | the last [update](#updates) check's `update.log` and `msiexec.log`, and the MSI it downloaded |
@@ -873,7 +876,7 @@ silent uninstall preserves it only when passed `KEEPDATA=1`
 
 | Path | Holds |
 |---|---|
-| `~/.local/state/agent-speech-check/` (or `$XDG_STATE_HOME/agent-speech-check/`) | `config.toml`, the desktop folder, watch mode's `orca-secret`, `instances/`, and `update/` with `update.log` and the tarball |
+| `~/.local/state/agent-speech-check/` (or `$XDG_STATE_HOME/agent-speech-check/`) | `config.toml`, the desktop folder, watch mode's `orca-secret`, `instances/`, `machines/` (as on Windows), and `update/` with `update.log` and the tarball |
 | `~/.local/share/agent-speech-check/` | the installed `asc`: `versions/VERSION/` and the `current` link to the one that runs |
 
 To remove a tarball install on Linux, run [`asc uninstall`](#asc-uninstall).

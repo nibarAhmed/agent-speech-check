@@ -196,7 +196,8 @@ class Daemon:
             watch = watch_secret() if target.mode == "watch" else None
             self.link = OrcaLink(target.ssh, self.speech, watch, target.restart_orca)
         else:
-            credentials = relay.load_or_create(relay_dir(target.mode))
+            # Remote mode's are the other machine's, known once `_claim` holds it.
+            credentials = None if target.tunnel else relay.load_or_create(relay_dir(target.mode))
             self.link = self.relay = Relay(credentials, self.speech)
         self.keyboard = Keyboard(target, self.link, self.speech)
         self.stopping = asyncio.Event()
@@ -389,6 +390,8 @@ class Daemon:
         if self.relay is None:  # only an NVDA that asc launches asks, never Orca
             raise RuntimeError
         credentials = self.relay.credentials
+        if credentials is None:
+            raise RuntimeError
         return nvda_config.RelayAddress(
             relay.HOST, self.relay.port, credentials.channel, credentials.fingerprint
         )
@@ -508,6 +511,8 @@ class Daemon:
             self.machine = await machine.claim(
                 self.target.ssh, paths.instance() or "", windows=self.target.tunnel
             )
+            if self.relay is not None:
+                self.relay.use(relay.load_or_create(self.machine.folder))
         except AscError as error:
             self.claim_failure = error
             log.warning("other machine not held: %s", type(error).__name__)

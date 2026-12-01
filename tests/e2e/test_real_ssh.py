@@ -40,6 +40,12 @@ def tunnels(env: Env) -> list[int]:
     return found
 
 
+def nvda(env: Env, port: int, replies: dict[str, f.Reply | str]) -> f.FakeNvda:
+    """A fake NVDA with the other machine's key and cert, as `asc status` gives them."""
+    current = session.status(env.folder("remote", INSTANCE))
+    return f.FakeNvda(port, current["channel"], current["fingerprint"], replies).start()
+
+
 def is_free(port: int) -> bool:
     with socket.socket() as sock:
         try:
@@ -61,7 +67,7 @@ def test_nvda_joins_through_the_tunnel(tmp_path: Path, monkeypatch: pytest.Monke
     assert f"over ssh: {DESTINATION}, tunnel up" in started.stdout
     assert f"host 127.0.0.1:{port}" in started.stdout
     try:
-        fake = env.fake("remote", {"Tab": [f.speak("first")]}, instance=INSTANCE, port=port)
+        fake = nvda(env, port, {"Tab": [f.speak("first")]})
         try:
             pressed = run_asc("press", "Tab", "--instance", INSTANCE)
             assert pressed.stdout == '1 said: "first"\n', pressed.stderr
@@ -76,7 +82,7 @@ def test_nvda_joins_through_the_tunnel(tmp_path: Path, monkeypatch: pytest.Monke
             return current and tunnels(env) not in ([], [lost])
 
         assert wait_until(up_again, timeout_s=60)
-        fake = env.fake("remote", {"Tab": [f.speak("second")]}, instance=INSTANCE, port=port)
+        fake = nvda(env, port, {"Tab": [f.speak("second")]})
         try:
             pressed = run_asc("press", "Tab", "--instance", INSTANCE)
             assert pressed.stdout.endswith('said: "second"\n'), pressed.stderr
@@ -106,7 +112,7 @@ def test_a_taken_port_on_the_other_machine(tmp_path: Path, monkeypatch: pytest.M
     assert run_asc("status", "--instance", INSTANCE).returncode == 3
 
 
-def test_a_second_tunnel_to_the_same_machine_is_refused(
+def test_one_tunnel_at_a_time_to_a_machine_with_one_key(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     for home in ("LOCALAPPDATA", "XDG_STATE_HOME"):
@@ -123,6 +129,16 @@ def test_a_second_tunnel_to_the_same_machine_is_refused(
         assert second.returncode == 3, second.stdout + second.stderr
         assert f"{DESTINATION} is in use by instance {INSTANCE}" in second.stderr
         assert run_asc("status", "--instance", other).returncode == 3
+        held = session.status(env.folder("remote", INSTANCE))
     finally:
         stopped = run_asc("stop", "--instance", INSTANCE)
     assert stopped.returncode == 0, stopped.stderr
+    # The machine's NVDA keeps one key and cert, whichever instance it serves.
+    started = run_asc("start", "--mode", "remote", "--instance", other)
+    assert started.returncode == 0, started.stderr
+    try:
+        then = session.status(env.folder("remote", other))
+    finally:
+        stopped = run_asc("stop", "--instance", other)
+    assert stopped.returncode == 0, stopped.stderr
+    assert (then["channel"], then["fingerprint"]) == (held["channel"], held["fingerprint"])

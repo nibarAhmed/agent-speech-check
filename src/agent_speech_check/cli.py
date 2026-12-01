@@ -360,8 +360,8 @@ def _show_status(status: dict[str, Any]) -> None:
         else:
             up = ", tunnel down" + (f" ({tunnel['error']})" if tunnel["error"] else "")
         print(f"over ssh: {status['ssh']}{up}")
-    # Nothing listens for Orca: asc starts or records it itself.
-    if not status["connected"] and status["port"] is not None:
+    # None for Orca, which asc starts or records itself, and for a remote key not read yet.
+    if not status["connected"] and status["channel"] is not None:
         print(_connect_line(status))
     print(f"browse/focus: {status['browse_focus']}")
     print(f"speech: {status['lines']} lines kept, latest {status['latest']}")
@@ -504,6 +504,8 @@ def nvda_ini(status: dict[str, Any]) -> str:
             f"--nvda-ini is for remote mode only; asc runs in {status['mode']} mode",
             hint="asc status shows how to connect NVDA",
         )
+    if status["channel"] is None:
+        raise OperationalError("asc is still reaching the other machine for its key")
     relay = nvda_config.RelayAddress(
         status["host"], status["port"], status["channel"], status["fingerprint"]
     )
