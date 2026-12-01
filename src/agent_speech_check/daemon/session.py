@@ -174,7 +174,11 @@ def _wait_ready(target: Target, folder: Path) -> dict[str, Any]:
     timeout_s = CONNECT_TIMEOUT_S
     deadline = time.monotonic() + timeout_s
     while True:
-        current = status(folder)
+        try:
+            current = status(folder)
+        except (NotRunning, DaemonUnreachable) as error:
+            # It stops itself when it can't hold the other machine, saying why first.
+            raise _read_start_error(folder) or error from None
         if current["tunnel"]["up"] if target.tunnel else current["connected"]:
             return current
         failed = failure(current)

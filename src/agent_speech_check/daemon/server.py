@@ -516,6 +516,9 @@ class Daemon:
         except AscError as error:
             self.claim_failure = error
             log.warning("other machine not held: %s", type(error).__name__)
+            # Before stopping: an `asc start` that sees the daemon gone reads why from it.
+            _write_start_error(self.folder, error)
+            self.stopping.set()
             return False
         return True
 
@@ -548,6 +551,11 @@ async def _main(daemon: Daemon) -> None:
     await daemon.run()
 
 
+def _write_start_error(folder: Path, error: AscError) -> None:
+    with contextlib.suppress(AscError):
+        write_atomic(folder / START_ERROR_FILE, json.dumps(ipc.error_detail(error)))
+
+
 def run(target_json: str) -> int:
     """Entry point for `asc _daemon`. Returns the process exit code."""
     target = Target.from_json(target_json)
@@ -564,8 +572,7 @@ def run(target_json: str) -> int:
         asyncio.run(_main(daemon))
     except AscError as error:
         if daemon is None or not daemon.started:
-            with contextlib.suppress(AscError):
-                write_atomic(folder / START_ERROR_FILE, json.dumps(ipc.error_detail(error)))
+            _write_start_error(folder, error)
         raise
     except OSError as error:
         log.error("could not start: %s", error)  # noqa: TRY400 - the reason is enough
