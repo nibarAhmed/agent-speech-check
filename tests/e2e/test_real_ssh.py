@@ -26,6 +26,7 @@ from tests.integration.conftest import (
 
 from agent_speech_check.config.targets import Target
 from agent_speech_check.daemon import session, state
+from agent_speech_check.daemon.server import START_ERROR_FILE
 from agent_speech_check.inputs.keys import parse_hotkey
 
 DESTINATION = os.environ.get("ASC_E2E_SSH", "")
@@ -131,6 +132,8 @@ def test_a_taken_port_on_the_other_machine(tmp_path: Path, monkeypatch: pytest.M
     assert f"asc config set port PORT --mode remote --instance {INSTANCE}" in started.stderr
     assert run_asc("status", "--instance", INSTANCE).returncode == 3
     assert daemon.returncode == 0, daemon.stderr.read() if daemon.stderr else ""
+    said = json.loads((env.folder("remote", INSTANCE) / START_ERROR_FILE).read_text("utf-8"))
+    assert f"port {port}" in said["message"]
 
 
 def test_one_tunnel_at_a_time_to_a_machine_with_one_key(
