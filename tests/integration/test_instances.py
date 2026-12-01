@@ -86,7 +86,9 @@ def test_each_mode_runs_in_its_kind_of_instance(env: Env, mode: str) -> None:
     )
 
 
-def test_remote_mode_needs_a_machine_that_answers(env: Env) -> None:
+def test_remote_mode_needs_a_machine_that_answers(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
     env.config("[remote]\nos = 'windows'\n", instance="vm2")
     result = run_asc("start", "--mode", "remote", "--instance", "vm2")
     assert result.returncode == 2, result.stderr
@@ -97,6 +99,18 @@ def test_remote_mode_needs_a_machine_that_answers(env: Env) -> None:
     assert "ssh ssh://me@127.0.0.1:1 failed: " in result.stderr
     assert "Connection refused" in result.stderr
     assert run_asc("status", "--instance", "vm2").returncode == 3
+    # An `asc start` cut short leaves no one to stop the daemon, so it stops itself.
+    target = Target(
+        "remote",
+        free_port(),
+        ssh="ssh://me@127.0.0.1:1",
+        os="windows",
+        panic_key=parse_hotkey(worker_panic_key(1)),
+    )
+    monkeypatch.setenv("ASC_INSTANCE", "vm2")
+    daemon = start_asc("_daemon", target.to_json())
+    assert wait_until(lambda: daemon.poll() is not None, timeout_s=30)
+    assert daemon.returncode == 0, daemon.stderr.read() if daemon.stderr else ""
 
 
 @pytest.mark.usefixtures("env")
