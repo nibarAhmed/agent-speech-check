@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from agent_speech_check.errors import OperationalError
-from agent_speech_check.system import machine, winapi
+from agent_speech_check.system import locks, machine, winapi
 
 _KEY = "debug1: Server host key: ssh-ed25519 SHA256:"
 
@@ -63,9 +63,19 @@ def test_one_instance_at_a_time_holds_a_machine(
         with pytest.raises(OperationalError, match="asc@vm is in use by instance ui-arrows"):
             machine.hold(vm, "chatui", "asc@vm")
         held.append(machine.hold("ssh-ed25519 SHA256:other", "chatui", "asc@other"))
+        first, vm_folder = held.pop(0)
+        release(first)
+        held.append(machine.hold(vm, "chatui", "asc@vm"))
     finally:
-        for lock in held:
-            if isinstance(lock, int):
-                winapi.close_handle(lock)
-            else:
-                lock.close()
+        for lock, _ in held:
+            release(lock)
+    # The machine's NVDA key is kept for the machine, whichever instance holds it.
+    [(_, other), (_, again)] = held
+    assert again == vm_folder != other
+
+
+def release(lock: locks.Lock) -> None:
+    if isinstance(lock, int):
+        winapi.close_handle(lock)
+    else:
+        lock.close()

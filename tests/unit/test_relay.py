@@ -167,6 +167,26 @@ async def test_a_flood_of_blank_lines_before_the_join_is_skipped(tmp_path: Path)
     assert reply["type"] == "channel_joined"
 
 
+@pytest.mark.asyncio
+async def test_a_relay_serves_no_one_until_it_has_its_key(tmp_path: Path) -> None:
+    r = relay.Relay(None, SpeechLog())
+    server = await r.start(0)
+    context = _client_context()
+    async with server:
+        with pytest.raises((ssl.SSLError, ConnectionResetError)):
+            await asyncio.open_connection(relay.HOST, r.port, ssl=context)
+        assert r.status_fields()["channel"] is None
+        credentials = relay.load_or_create(tmp_path)
+        r.use(credentials)
+        join = {"type": "join", "channel": credentials.channel, "connection_type": "slave"}
+        reader, writer = await asyncio.open_connection(relay.HOST, r.port, ssl=context)
+        writer.write(json.dumps(join).encode() + b"\n")
+        reply = json.loads(await asyncio.wait_for(reader.readline(), 5))
+        writer.close()
+        await writer.wait_closed()
+    assert reply["type"] == "channel_joined"
+
+
 def test_a_broken_relay_key_needs_deleting(tmp_path: Path) -> None:
     relay.load_or_create(tmp_path)
     (tmp_path / "relay_key.pem").write_text("not a key", encoding="utf-8")

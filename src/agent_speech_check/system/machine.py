@@ -11,6 +11,7 @@ import json
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 from agent_speech_check.errors import FileUnusable, OperationalError
 from agent_speech_check.inputs.keys import Layout
@@ -49,6 +50,8 @@ ConvertTo-Json -Compress -InputObject @{ hkl = $hkl; preload = $preload; scans =
 @dataclass(frozen=True)
 class Machine:
     lock: locks.Lock
+    # Kept per machine, not per instance: its NVDA's relay key and certificate.
+    folder: Path
     # None: unknown, and `unknown` says why, so `asc type` refuses rather than type wrong text.
     layout: Layout | None
     unknown: str = ""
@@ -59,15 +62,15 @@ async def claim(destination: str, owner: str, *, windows: bool) -> Machine:
     instance holds it. On Windows, also read its keyboard layout."""
     remote = powershell.command_line(f"$chars = {powershell.quote(CHARS)}{_LAYOUT_SCRIPT}")
     code, stdout, lines = await ssh.run_fresh(destination, remote if windows else "exit")
-    lock = hold(host_key(destination, lines), owner, destination)
+    lock, folder = hold(host_key(destination, lines), owner, destination)
     if not windows:
-        return Machine(lock, None)
+        return Machine(lock, folder, None)
     if code != 0:
-        return Machine(lock, None, ssh.last_said(ssh.said(lines), code))
+        return Machine(lock, folder, None, ssh.last_said(ssh.said(lines), code))
     try:
-        return Machine(lock, layout(stdout))
+        return Machine(lock, folder, layout(stdout))
     except OperationalError as error:
-        return Machine(lock, None, error.message)
+        return Machine(lock, folder, None, error.message)
 
 
 def host_key(destination: str, lines: Sequence[str]) -> str:
@@ -81,8 +84,9 @@ def host_key(destination: str, lines: Sequence[str]) -> str:
     return keys[-1]
 
 
-def hold(key: str, owner: str, destination: str) -> locks.Lock:
-    """Hold the machine with host key `key` until this process exits."""
+def hold(key: str, owner: str, destination: str) -> tuple[locks.Lock, Path]:
+    """Hold the machine with host key `key` until this process exits. Also returns
+    the folder kept for it, which only the holder may change."""
     name = hashlib.sha256(key.encode()).hexdigest()[:32]
     folder = paths.base_root() / "machines"
     try:
@@ -101,7 +105,7 @@ def hold(key: str, owner: str, destination: str) -> locks.Lock:
             hint="wait until it stops, or ask the user",
         )
     paths.write_atomic(owner_file, owner)
-    return lock
+    return lock, folder / name
 
 
 def layout(stdout: bytes) -> Layout:
