@@ -10,6 +10,7 @@ import sys
 import threading
 import time
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from tests import fake_nvda as f
@@ -21,11 +22,13 @@ from tests.integration.conftest import (
     start_asc,
     tls_client,
     wait_until,
+    worker_panic_key,
 )
 
 from agent_speech_check.config.prompts import run_setup
 from agent_speech_check.config.targets import Target
 from agent_speech_check.daemon import ipc, session, state
+from agent_speech_check.daemon.server import START_ERROR_FILE
 from agent_speech_check.errors import (
     IPC_VERSION,
     AlreadyRunning,
@@ -33,6 +36,7 @@ from agent_speech_check.errors import (
     NotRunning,
     OperationalError,
 )
+from agent_speech_check.inputs.keys import parse_hotkey
 from agent_speech_check.system import processes
 from agent_speech_check.update import updater
 
@@ -308,6 +312,19 @@ def test_the_named_mutex_refuses_a_second_daemon() -> None:
     assert second.returncode == 3
     # The mutex doesn't know the first daemon's mode.
     assert "error: asc is already running\n" in second.stderr
+
+
+def test_a_daemon_whose_orca_cannot_start_stops_itself(
+    env: Env, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No `asc start` waits for it (one cut short), so it stops itself, saying why first."""
+    monkeypatch.setenv("PATH", str(tmp_path / "no-python"))
+    target = Target("desktop", 0, os="linux", panic_key=parse_hotkey(worker_panic_key()))
+    daemon = start_asc("_daemon", target.to_json())
+    assert wait_until(lambda: daemon.poll() is not None, timeout_s=30)
+    assert daemon.returncode == 0, daemon.stderr.read() if daemon.stderr else ""
+    said = json.loads((env.folder("desktop") / START_ERROR_FILE).read_text(encoding="utf-8"))
+    assert "cannot run python" in said["message"]
 
 
 @pytest.mark.parametrize("daemon_reply", [HANG], indirect=True)

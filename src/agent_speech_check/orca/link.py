@@ -282,7 +282,7 @@ class OrcaLink:
 
     async def run(self) -> None:
         """Start the helper and follow it until it ends. Never raises: what went
-        wrong goes to `failure` and `last_error`, and the daemon keeps running."""
+        wrong goes to `failure` and `last_error`."""
         command = helper_command(self.destination)
         try:
             process = await asyncio.create_subprocess_exec(

@@ -162,12 +162,6 @@ def precheck(target: Target) -> None:
         raise SharedNeedsConsent
 
 
-def failure(current: dict[str, Any]) -> AscError | None:
-    """Why the daemon's Orca or tunnel failed, as it was raised there, or None."""
-    raw = current.get("failure")
-    return None if raw is None else ipc.error_from(raw, "failure")
-
-
 def _wait_ready(target: Target, folder: Path) -> dict[str, Any]:
     """Wait until the screen reader asc starts has joined, or the tunnel NVDA joins
     through is up."""
@@ -178,27 +172,19 @@ def _wait_ready(target: Target, folder: Path) -> dict[str, Any]:
             current = status(folder)
             if current["tunnel"]["up"] if target.tunnel else current["connected"]:
                 return current
-            failed = failure(current)
-            timed_out = time.monotonic() > deadline
-            if failed or timed_out:
+            if time.monotonic() > deadline:
                 stop(folder)
+                break
         except (NotRunning, DaemonUnreachable) as error:
-            # It stops itself when it can't hold the other machine, saying why first.
+            # It stops itself when it can't get going, saying why first.
             raise _read_start_error(folder) or error from None
-        if failed or timed_out:
-            if failed:
-                if current.get("restart_needed"):
-                    raise OrcaNeedsRestart(failed.message, failed.hint)
-                raise failed
-            if target.tunnel:
-                raise OperationalError(f"ssh {target.ssh} failed: no tunnel within {timeout_s:g} s")
-            tail = log_tail(folder)
-            extra = f"; last daemon log lines:\n{tail}" if tail else ""
-            name = "Orca" if target.reader == "orca" else "NVDA"
-            raise OperationalError(
-                f"{name} did not connect within {timeout_s:g} s, so asc stopped{extra}"
-            )
         time.sleep(POLL_S)
+    if target.tunnel:
+        raise OperationalError(f"ssh {target.ssh} failed: no tunnel within {timeout_s:g} s")
+    tail = log_tail(folder)
+    extra = f"; last daemon log lines:\n{tail}" if tail else ""
+    name = "Orca" if target.reader == "orca" else "NVDA"
+    raise OperationalError(f"{name} did not connect within {timeout_s:g} s, so asc stopped{extra}")
 
 
 def start(target: Target, folder: Path) -> dict[str, Any]:
@@ -224,11 +210,14 @@ def _read_start_error(folder: Path) -> AscError | None:
     path = folder / START_ERROR_FILE
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
-        return ipc.error_from(raw, "daemon startup error")
+        error = ipc.error_from(raw, "daemon startup error")
     except (OSError, ValueError, AscError):
         return None
     finally:
         path.unlink(missing_ok=True)
+    if raw.get("restart_needed") is True:
+        return OrcaNeedsRestart(error.message, error.hint)
+    return error
 
 
 def _start_failed(exit_code: int | None, folder: Path) -> OperationalError:

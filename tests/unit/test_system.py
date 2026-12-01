@@ -20,12 +20,14 @@ import psutil
 import pytest
 
 from agent_speech_check.config.targets import defaults
-from agent_speech_check.daemon import ipc, session
-from agent_speech_check.daemon.session import failure
+from agent_speech_check.daemon import session
+from agent_speech_check.daemon.server import _write_start_error
+from agent_speech_check.daemon.session import _read_start_error
 from agent_speech_check.errors import (
     DownloadFailed,
     FileUnusable,
     OperationalError,
+    OrcaNeedsRestart,
     UsageError,
 )
 from agent_speech_check.nvda import launcher
@@ -223,20 +225,23 @@ def test_a_leftover_copy_in_use_is_reported(tmp_path: Path) -> None:
     assert (dest / "nvda.exe").read_bytes() == b"old"
 
 
-def test_start_failure_keeps_its_message_and_category() -> None:
-    """The daemon reports why Orca or the tunnel failed; `asc start` raises that, unwrapped."""
-    for error in (
-        OperationalError("busy", hint="close it"),
-        UsageError("bad", hint="fix it"),
+def test_start_failure_keeps_its_message_and_category(tmp_path: Path) -> None:
+    """The daemon writes why it never got going; `asc start` raises that, unwrapped, once."""
+    for error, restart in (
+        (OperationalError("busy", hint="close it"), False),
+        (UsageError("bad", hint="fix it"), False),
+        (OperationalError("orca is old", hint="restart"), True),
     ):
-        got = failure({"failure": ipc.error_detail(error)})
+        _write_start_error(tmp_path, error, restart_needed=restart)
+        got = _read_start_error(tmp_path)
         assert got is not None
+        assert isinstance(got, OrcaNeedsRestart) is restart
         assert (got.message, got.hint, got.exit_code) == (
             error.message,
             error.hint,
             error.exit_code,
         )
-    assert failure({"failure": None}) is None
+        assert _read_start_error(tmp_path) is None
 
 
 def test_download_reuses_an_installer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
