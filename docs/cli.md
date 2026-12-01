@@ -254,7 +254,8 @@ Connect the remote NVDA using the details from `asc status` (host
   NVDA is closed. Avoid `>` in Windows PowerShell 5.1, which writes UTF-16.
   Note that this replaces that NVDA's existing settings.
 - The key and certificate belong to the remote machine, not the instance: every
-  instance that reaches it uses the same ones, so its `nvda.ini` is set up once.
+  instance that reaches it uses the same ones, so its `nvda.ini` is set up once,
+  as long as the instances keep the same `port`.
 - `asc launch` is refused: start the app on the remote machine
   yourself, then use `asc wait`.
 

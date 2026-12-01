@@ -136,7 +136,7 @@ mode it reads the other machine's: pass the same `--instance`.
   NVDA's config folder while NVDA is closed so it connects automatically at
   startup (avoid `>` in Windows PowerShell 5.1, which writes UTF-16). The key
   belongs to the machine, not the instance, so do this once per machine, and again
-  only if NVDA never connects and its `nvda.ini` has another key. Start the
+  only if NVDA never connects and its `nvda.ini` has another key or port. Start the
   app on the VM or ask the user to, then run `asc wait`, which also waits for
   NVDA to connect.
 
