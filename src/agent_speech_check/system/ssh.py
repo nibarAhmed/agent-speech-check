@@ -184,8 +184,9 @@ class Tunnel:
         return {"up": self.up, "error": self.last_error}
 
     async def run(self) -> None:
-        """Keep the tunnel up until cancelled. Never raises: one that never came up, or
-        that only the user can fix, goes to `failure`; a lost one is made again."""
+        """Keep the tunnel up until cancelled, or until it fails in a way only the user
+        can fix. Never raises: why one never came up goes to `failure`; a lost one is
+        made again."""
         delay = RETRY_FIRST_S
         ever_up = False
         while True:
@@ -193,8 +194,9 @@ class Tunnel:
             ever_up = ever_up or came_up
             self.up = False
             self.last_error = error.message
-            if not ever_up or not retryable:
+            if not ever_up:
                 self.failure = error
+            if not ever_up or not retryable:
                 reason = (
                     type(error).__name__
                     if type(error) is not OperationalError

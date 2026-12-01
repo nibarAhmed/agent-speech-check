@@ -15,9 +15,19 @@ from pathlib import Path
 import psutil
 import pytest
 from tests import fake_nvda as f
-from tests.integration.conftest import Env, free_port, run_asc, wait_until
+from tests.integration.conftest import (
+    Env,
+    free_port,
+    run_asc,
+    start_asc,
+    wait_until,
+    worker_panic_key,
+)
 
+from agent_speech_check.config.targets import Target
 from agent_speech_check.daemon import session, state
+from agent_speech_check.daemon.server import START_ERROR_FILE
+from agent_speech_check.inputs.keys import parse_hotkey
 
 DESTINATION = os.environ.get("ASC_E2E_SSH", "")
 INSTANCE = "e2e-ssh"
@@ -106,10 +116,24 @@ def test_a_taken_port_on_the_other_machine(tmp_path: Path, monkeypatch: pytest.M
         remote = f"[remote]\nos = 'windows'\nssh = '{DESTINATION}'\nport = {port}\n"
         env.config(remote, instance=INSTANCE)
         started = run_asc("start", "--mode", "remote", "--instance", INSTANCE)
+        # An `asc start` cut short leaves no one to stop the daemon, so it stops itself.
+        monkeypatch.setenv("ASC_INSTANCE", INSTANCE)
+        target = Target(
+            "remote",
+            port,
+            ssh=DESTINATION,
+            os="windows",
+            panic_key=parse_hotkey(worker_panic_key()),
+        )
+        daemon = start_asc("_daemon", target.to_json())
+        assert wait_until(lambda: daemon.poll() is not None, timeout_s=60)
     assert started.returncode == 3, started.stdout + started.stderr
     assert f"port {port}" in started.stderr
     assert f"asc config set port PORT --mode remote --instance {INSTANCE}" in started.stderr
     assert run_asc("status", "--instance", INSTANCE).returncode == 3
+    assert daemon.returncode == 0, daemon.stderr.read() if daemon.stderr else ""
+    said = json.loads((env.folder("remote", INSTANCE) / START_ERROR_FILE).read_text("utf-8"))
+    assert f"port {port}" in said["message"]
 
 
 def test_one_tunnel_at_a_time_to_a_machine_with_one_key(

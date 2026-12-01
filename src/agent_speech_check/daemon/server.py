@@ -263,8 +263,6 @@ class Daemon:
             "lines": len(self.speech),
             "latest": self.speech.latest,
             "last_error": self.link.last_error,
-            "failure": self._failure(),
-            "restart_needed": isinstance(self.link, OrcaLink) and self.link.restart_needed,
             "restarted": isinstance(self.link, OrcaLink) and self.link.restarted,
             "panic_key": None if self.panic is None else self.target.panic_key.text,
             "running": list(self.running),
@@ -277,13 +275,6 @@ class Daemon:
         if self.tunnel is not None:
             address["port"] = self.target.port
         return address
-
-    def _failure(self) -> dict[str, Any] | None:
-        """Why Orca or the tunnel never got going, for `asc start` to raise."""
-        owners = (self.link, self.tunnel)
-        failures = (owner.failure for owner in owners if owner is not None)
-        failure = next((f for f in failures if f is not None), None)
-        return None if failure is None else ipc.error_detail(failure)
 
     async def _wait(self, args: ipc.WaitArgs) -> dict[str, Any]:
         self._check_since(args.since)
@@ -514,21 +505,30 @@ class Daemon:
                 self.relay.use(relay.load_or_create(self.machine.folder))
         except AscError as error:
             log.warning("other machine not held: %s", type(error).__name__)
-            # Before stopping: an `asc start` that sees the daemon gone reads why from it.
-            _write_start_error(self.folder, error)
-            self.stopping.set()
+            self._give_up(error)
             return False
         return True
 
     async def _tunnel(self, tunnel: Tunnel) -> None:
         if await self._claim():
             await tunnel.run()
+            if tunnel.failure is not None:
+                self._give_up(tunnel.failure)
 
     async def _follow(self) -> None:
         # Orca over ssh claims its machine here; NVDA's tunnel claims it in `_tunnel`.
         if self.target.ssh is not None and self.tunnel is None and not await self._claim():
             return
         await self.link.run()
+        if self.link.failure is not None:
+            restart = isinstance(self.link, OrcaLink) and self.link.restart_needed
+            self._give_up(self.link.failure, restart_needed=restart)
+
+    def _give_up(self, error: AscError, *, restart_needed: bool = False) -> None:
+        """It never got going. It stops itself, as no `asc start` may be left to stop it."""
+        # Before stopping: an `asc start` that sees the daemon gone reads why from it.
+        _write_start_error(self.folder, error, restart_needed=restart_needed)
+        self.stopping.set()
 
     def _stop_if_crashed(self, task: asyncio.Task[None]) -> None:
         """A crash ends the daemon, as one in the task group does."""
@@ -549,9 +549,10 @@ async def _main(daemon: Daemon) -> None:
     await daemon.run()
 
 
-def _write_start_error(folder: Path, error: AscError) -> None:
+def _write_start_error(folder: Path, error: AscError, *, restart_needed: bool = False) -> None:
+    detail = {**ipc.error_detail(error), "restart_needed": restart_needed}
     with contextlib.suppress(AscError):
-        write_atomic(folder / START_ERROR_FILE, json.dumps(ipc.error_detail(error)))
+        write_atomic(folder / START_ERROR_FILE, json.dumps(detail))
 
 
 def run(target_json: str) -> int:
