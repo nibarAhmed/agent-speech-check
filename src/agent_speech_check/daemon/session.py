@@ -176,14 +176,16 @@ def _wait_ready(target: Target, folder: Path) -> dict[str, Any]:
     while True:
         try:
             current = status(folder)
+            if current["tunnel"]["up"] if target.tunnel else current["connected"]:
+                return current
+            failed = failure(current)
+            timed_out = time.monotonic() > deadline
+            if failed or timed_out:
+                stop(folder)
         except (NotRunning, DaemonUnreachable) as error:
             # It stops itself when it can't hold the other machine, saying why first.
             raise _read_start_error(folder) or error from None
-        if current["tunnel"]["up"] if target.tunnel else current["connected"]:
-            return current
-        failed = failure(current)
-        if failed or time.monotonic() > deadline:
-            stop(folder)
+        if failed or timed_out:
             if failed:
                 if current.get("restart_needed"):
                     raise OrcaNeedsRestart(failed.message, failed.hint)

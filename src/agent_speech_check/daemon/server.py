@@ -190,7 +190,6 @@ class Daemon:
         self.tunnel: Tunnel | None = None
         # Remote mode: the other machine, once this instance holds it.
         self.machine: machine.Machine | None = None
-        self.claim_failure: AscError | None = None
         self.link: Link
         if target.reader == "orca":
             watch = watch_secret() if target.mode == "watch" else None
@@ -282,7 +281,7 @@ class Daemon:
     def _failure(self) -> dict[str, Any] | None:
         """Why Orca or the tunnel never got going, for `asc start` to raise."""
         owners = (self.link, self.tunnel)
-        failures = (self.claim_failure, *(owner.failure for owner in owners if owner is not None))
+        failures = (owner.failure for owner in owners if owner is not None)
         failure = next((f for f in failures if f is not None), None)
         return None if failure is None else ipc.error_detail(failure)
 
@@ -514,7 +513,6 @@ class Daemon:
             if self.relay is not None:
                 self.relay.use(relay.load_or_create(self.machine.folder))
         except AscError as error:
-            self.claim_failure = error
             log.warning("other machine not held: %s", type(error).__name__)
             # Before stopping: an `asc start` that sees the daemon gone reads why from it.
             _write_start_error(self.folder, error)
