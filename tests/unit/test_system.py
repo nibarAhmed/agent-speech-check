@@ -232,9 +232,10 @@ def test_an_instance_refused_its_machine_goes_if_it_never_held_one(
     for home in ("LOCALAPPDATA", "XDG_STATE_HOME"):
         monkeypatch.setenv(home, str(tmp_path))
     refused = MachineTaken("vm is instance vm1's machine", hint="use --instance vm1")
-    for name in ("vm1", "vm2"):
+    for name in ("vm1", "vm2", "vm3"):
         (paths.instance_root(name) / "remote").mkdir(parents=True)
         (paths.instance_root(name) / "config.toml").write_text("mode = 'remote'\n")
+    (paths.instance_root("vm3") / "desktop").mkdir()
     lock, _ = machine.hold("asc ssh-ed25519 SHA256:vm", "vm1", "vm")
     if isinstance(lock, int):
         winapi.close_handle(lock)
@@ -243,6 +244,10 @@ def test_an_instance_refused_its_machine_goes_if_it_never_held_one(
     monkeypatch.setenv(paths.INSTANCE_VAR, "vm1")
     assert session.forget_stray(refused) is refused
     assert paths.instance_root("vm1").is_dir()
+    # One also used for another mode has more than its machine to lose.
+    monkeypatch.setenv(paths.INSTANCE_VAR, "vm3")
+    assert session.forget_stray(refused) is refused
+    assert paths.instance_root("vm3").is_dir()
     monkeypatch.setenv(paths.INSTANCE_VAR, "vm2")
     got = session.forget_stray(refused)
     assert (

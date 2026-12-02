@@ -76,11 +76,12 @@ def test_a_machine_belongs_to_one_instance(tmp_path: Path, monkeypatch: pytest.M
         ) as taken:
             machine.hold(vm, "chatui", "vm.local")
         assert taken.value.hint == "use --instance ui-arrows"
-        # Gone while it runs, it still holds the machine.
+        # Gone while it runs, it still holds the machine, but no instance is there to use.
         shutil.rmtree(paths.instance_root("ui-arrows"))
-        with pytest.raises(MachineTaken, match="asc@vm is in use by instance ui-arrows") as busy:
+        with pytest.raises(OperationalError, match="asc@vm is in use by another instance") as busy:
             machine.hold(vm, "chatui", "asc@vm")
-        assert busy.value.hint == "wait until it stops, then use --instance ui-arrows"
+        assert not isinstance(busy.value, MachineTaken)
+        assert busy.value.hint == "wait until it stops"
     finally:
         release(first)
     assert machine.held_by("ui-arrows")

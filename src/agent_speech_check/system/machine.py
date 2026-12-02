@@ -7,6 +7,7 @@ address for it match, and two users of one machine each run their own screen rea
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import re
@@ -122,16 +123,15 @@ def hold(identity: str, owner: str, destination: str) -> tuple[locks.Lock, Path]
     except OSError as error:
         raise FileUnusable.from_os(folder, error) from None
     if lock is None:
-        other = _owner(owner_file)
-        raise MachineTaken(
-            f"{destination} is in use by {f'instance {other}' if other else 'another instance'}",
-            hint=f"wait until it stops{f', then use --instance {other}' if other else ''}",
+        raise OperationalError(
+            f"{destination} is in use by another instance", hint="wait until it stops"
         )
+    paths.write_atomic(owner_file, owner)
     # An instance has one machine, so one it moved away from is free again.
     for path in folder.glob("*.owner"):
         if path != owner_file and _owner(path) == owner:
-            path.unlink(missing_ok=True)
-    paths.write_atomic(owner_file, owner)
+            with contextlib.suppress(OSError):
+                path.unlink()
     return lock, folder / name
 
 

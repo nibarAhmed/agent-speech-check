@@ -213,7 +213,8 @@ asc start --mode remote --instance vm1
 - A machine belongs to one instance: the last one that ran on it, as long as
   that instance exists. In any other instance, `asc start` exits 3 and names
   the machine's instance to use instead. If the refused instance never ran on
-  a machine, `asc start` also removes it, since it was made for this one. To
+  a machine and holds only remote mode, `asc start` also removes it, since it
+  was made for this one. To
   move a machine to another instance, delete its old instance's folder.
 - `asc` knows the machine by its SSH host key and the user ssh logs in as, so
   an alias and an address for it match when ssh picks the same key type for

@@ -27,7 +27,7 @@ from agent_speech_check.errors import (
     SharedNeedsConsent,
     UsageError,
 )
-from agent_speech_check.system import machine, paths, processes, spawn
+from agent_speech_check.system import locks, machine, paths, processes, spawn
 from agent_speech_check.system.wait import poll_until
 
 START_TIMEOUT_S = 15.0
@@ -225,12 +225,19 @@ def _read_start_error(folder: Path) -> AscError | None:
 
 
 def forget_stray(error: MachineTaken) -> AscError:
-    """Remove this instance, refused its machine, if it never held one: an agent made it
-    for a machine another instance has. Its daemon may still be exiting with files open."""
+    """Remove this instance, refused its machine, if it never held one and has only remote
+    mode: an agent made it for a machine another instance has. Its daemon may still be exiting,
+    so wait for the daemon lock, which also keeps a new start out until this process exits."""
     name = paths.instance()
     if name is None or machine.held_by(name):
         return error
     root = paths.instance_root(name)
+    if any(path.is_dir() and path.name != "remote" for path in root.iterdir()):
+        return error
+    if not poll_until(lambda: locks.take(root / "daemon.lock") is not None, STOP_TIMEOUT_S, POLL_S):
+        return error
+    if machine.held_by(name):
+        return error
 
     def removed() -> bool:
         shutil.rmtree(root, ignore_errors=True)
