@@ -1,29 +1,39 @@
 import json
+import shutil
 from pathlib import Path
 
 import pytest
 
-from agent_speech_check.errors import OperationalError
-from agent_speech_check.system import locks, machine, winapi
+from agent_speech_check.errors import MachineTaken, OperationalError
+from agent_speech_check.system import locks, machine, paths, winapi
 
 _KEY = "debug1: Server host key: ssh-ed25519 SHA256:"
+_USER = "debug1: Authenticating to {}:22 as '{}'"
 
 
-def test_the_machine_is_its_last_host_key() -> None:
-    # With ProxyJump the jump host's key comes first.
-    lines = [f"{_KEY}jump", "debug1: Authenticated to jump", f"{_KEY}vm", "debug1: Exit status 0"]
-    assert machine.host_key("asc@vm", lines) == "ssh-ed25519 SHA256:vm"
+def test_the_machine_is_its_last_host_key_and_user() -> None:
+    # With ProxyJump the jump host's lines come first.
+    lines = [
+        _USER.format("jump", "me"),
+        f"{_KEY}jump",
+        "debug1: Authenticated to jump",
+        _USER.format("vm", "asc"),
+        f"{_KEY}vm",
+        "debug1: Exit status 0",
+    ]
+    assert machine.identity("asc@vm", lines) == "asc ssh-ed25519 SHA256:vm"
     # A host certificate's line goes on with its serial, ID and CA, which change on renewal.
     cert = (
         "debug1: Server host certificate: ssh-ed25519-cert-v01@openssh.com SHA256:vm,"
         ' serial 7 ID "vm" CA ssh-ed25519 SHA256:ca valid forever'
     )
     assert (
-        machine.host_key("asc@vm", [f"{_KEY}jump", cert])
-        == "ssh-ed25519-cert-v01@openssh.com SHA256:vm"
+        machine.identity("asc@vm", [_USER.format("vm", "asc"), cert])
+        == "asc ssh-ed25519-cert-v01@openssh.com SHA256:vm"
     )
-    with pytest.raises(OperationalError, match="host key"):
-        machine.host_key("asc@vm", ["debug1: Exit status 0"])
+    for missing in ([f"{_KEY}vm"], [_USER.format("vm", "asc")]):
+        with pytest.raises(OperationalError, match="can't tell the machine"):
+            machine.identity("asc@vm", missing)
 
 
 def _probe(hkl: int, preload: str | None, scans: dict[str, int]) -> bytes:
@@ -52,26 +62,42 @@ def test_a_layout_asc_cant_trust_says_why(probe: bytes, reason: str) -> None:
         machine.layout(probe)
 
 
-def test_one_instance_at_a_time_holds_a_machine(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_machine_belongs_to_one_instance(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     for home in ("LOCALAPPDATA", "XDG_STATE_HOME"):
         monkeypatch.setenv(home, str(tmp_path))
-    vm = "ssh-ed25519 SHA256:vm"
-    held = [machine.hold(vm, "ui-arrows", "asc@vm")]
+    for name in ("ui-arrows", "chatui"):
+        (paths.instance_root(name)).mkdir(parents=True)
+    vm, other = "asc ssh-ed25519 SHA256:vm", "asc ssh-ed25519 SHA256:other"
+    first, vm_folder = machine.hold(vm, "ui-arrows", "asc@vm")
     try:
-        with pytest.raises(OperationalError, match="asc@vm is in use by instance ui-arrows"):
+        # Running or not, it is ui-arrows' machine, under any address.
+        with pytest.raises(
+            MachineTaken, match=r"vm.local is instance ui-arrows's machine"
+        ) as taken:
+            machine.hold(vm, "chatui", "vm.local")
+        assert taken.value.hint == "use --instance ui-arrows"
+        # Gone while it runs, it still holds the machine, but no instance is there to use.
+        shutil.rmtree(paths.instance_root("ui-arrows"))
+        with pytest.raises(OperationalError, match="asc@vm is in use by another instance") as busy:
             machine.hold(vm, "chatui", "asc@vm")
-        held.append(machine.hold("ssh-ed25519 SHA256:other", "chatui", "asc@other"))
-        first, vm_folder = held.pop(0)
-        release(first)
-        held.append(machine.hold(vm, "chatui", "asc@vm"))
+        assert not isinstance(busy.value, MachineTaken)
+        assert busy.value.hint == "wait until it stops"
     finally:
-        for lock, _ in held:
-            release(lock)
-    # The machine's NVDA key is kept for the machine, whichever instance holds it.
-    [(_, other), (_, again)] = held
-    assert again == vm_folder != other
+        release(first)
+    assert machine.held_by("ui-arrows")
+    assert not machine.held_by("chatui")
+    # Once ui-arrows is gone and stopped, another instance takes the machine over, and its
+    # NVDA key.
+    lock, again = machine.hold(vm, "chatui", "asc@vm")
+    release(lock)
+    assert again == vm_folder
+    # An instance holds one machine: moved to another, it leaves this one free.
+    lock, elsewhere = machine.hold(other, "chatui", "asc@other")
+    release(lock)
+    assert elsewhere != vm_folder
+    (paths.instance_root("ui-arrows")).mkdir()
+    lock, _ = machine.hold(vm, "ui-arrows", "asc@vm")
+    release(lock)
 
 
 def release(lock: locks.Lock) -> None:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import sys
 import time
@@ -19,13 +20,14 @@ from agent_speech_check.errors import (
     DaemonUnreachable,
     DaemonUnstoppable,
     FileUnusable,
+    MachineTaken,
     NotRunning,
     OperationalError,
     OrcaNeedsRestart,
     SharedNeedsConsent,
     UsageError,
 )
-from agent_speech_check.system import paths, processes, spawn
+from agent_speech_check.system import locks, machine, paths, processes, spawn
 from agent_speech_check.system.wait import poll_until
 
 START_TIMEOUT_S = 15.0
@@ -217,7 +219,51 @@ def _read_start_error(folder: Path) -> AscError | None:
         path.unlink(missing_ok=True)
     if raw.get("restart_needed") is True:
         return OrcaNeedsRestart(error.message, error.hint)
+    if raw.get("machine_taken") is True:
+        return MachineTaken(error.message, error.hint)
     return error
+
+
+def forget_stray(error: MachineTaken) -> AscError:
+    """Remove this instance, refused its machine, if it never held one and has only remote
+    mode: an agent made it for a machine another instance has. Its daemon may still be exiting,
+    so wait for the daemon lock, which also keeps a new start out until this process exits."""
+    name = paths.instance()
+    held: list[locks.Lock] = []  # kept until the instance is gone: on Linux, closing it unlocks
+    if name is None or not _stray(name, held):
+        return error
+    root = paths.instance_root(name)
+
+    def removed() -> bool:
+        shutil.rmtree(root, ignore_errors=True)
+        return not root.exists()
+
+    done = "removed" if poll_until(removed, STOP_TIMEOUT_S, POLL_S) else "only partly removed"
+    return MachineTaken(
+        f"{error.message}; {done} instance {name}, which never held a machine", error.hint
+    )
+
+
+def _stray(name: str, held: list[locks.Lock]) -> bool:
+    """Whether instance `name` never held a machine and has no other mode, with its daemon
+    lock taken into `held`, so nothing starts in it while it goes."""
+    root = paths.instance_root(name)
+
+    def locked() -> bool:
+        lock = locks.take(root / "daemon.lock")
+        if lock is not None:
+            held.append(lock)
+        return lock is not None
+
+    try:
+        return (
+            not machine.held_by(name)
+            and poll_until(locked, STOP_TIMEOUT_S, POLL_S)
+            and all(path.name == "remote" or not path.is_dir() for path in root.iterdir())
+            and not machine.held_by(name)
+        )
+    except OSError:
+        return False
 
 
 def _start_failed(exit_code: int | None, folder: Path) -> OperationalError:

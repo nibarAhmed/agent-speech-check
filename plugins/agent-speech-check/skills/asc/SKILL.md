@@ -41,20 +41,22 @@ On Linux only desktop, watch and remote mode exist.
 - If the user names their own portable NVDA, set it for desktop mode
   (`asc config set nvda_dir DIR --mode desktop`); then `asc get-nvda` isn't needed.
 - Use remote mode when it is already configured or when the user asks to test on
-  another machine. Run `asc status --all` first to see any already-configured or
-  running instances. Because remote mode runs in its own named instance, setting it
-  up does not touch the user's default settings, so you do not need to ask before
-  configuring it. Pick an instance name for the machine (never share one with
-  another agent) and pass `--instance NAME` (or set `ASC_INSTANCE=NAME`) on every
-  command, including `asc stop`:
+  another machine. Run `asc status --all` first: if an instance already lists the
+  machine, use that one. A machine belongs to one instance, shared by every agent.
+  Make a new instance only for a machine none lists; because it is its own named
+  instance, setting it up does not touch the user's default settings, so you do not
+  need to ask before configuring it. Name it after the machine and pass
+  `--instance NAME` (or set `ASC_INSTANCE=NAME`) on every command, including
+  `asc stop`:
   1. `asc config set mode remote --instance NAME`, then
      `asc config set ssh USER@HOST --mode remote --instance NAME` and
      `asc config set os windows --mode remote --instance NAME` (`linux` for Orca).
   2. `asc start --instance NAME`. Because `ssh` runs non-interactively (no
      password prompts), if it fails with an SSH setup error, ask the user to run
      `ssh USER@HOST` once to confirm host trust and key login. If the machine is
-     in use by another instance, another agent is on it: wait, or ask the user.
-     For other errors, follow the printed hint and retry.
+     another instance's, `asc start` names it: use that instance (and if it is in
+     use, another agent is on it: wait). For other errors, follow the printed hint
+     and retry.
   3. With NVDA, tell the user what `asc status --instance NAME` prints so the
      remote NVDA can connect through the tunnel.
 

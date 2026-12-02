@@ -141,7 +141,7 @@ def _ask_mode(ask: Ask, *, named: bool, platform: str) -> str:
         print("Note: shared mode needs --i-understand at every asc start.")
     if not setup.runs_here(mode, named=named):
         print("Remote mode runs only in a named instance, one per VM:")
-        print("asc setup --instance VMNAME. Agents make their own.")
+        print("asc setup --instance VMNAME. Agents share it.")
     elif mode == "remote":
         print("Note: asc reaches it with ssh and a key, never a password.")
     if target.takes_panic_key:
