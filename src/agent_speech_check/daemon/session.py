@@ -238,10 +238,9 @@ def forget_stray(error: MachineTaken) -> AscError:
         shutil.rmtree(root, ignore_errors=True)
         return not root.exists()
 
-    if not poll_until(removed, STOP_TIMEOUT_S, POLL_S):
-        return error
+    done = "removed" if poll_until(removed, STOP_TIMEOUT_S, POLL_S) else "only partly removed"
     return MachineTaken(
-        f"{error.message}; removed instance {name}, which never held a machine", error.hint
+        f"{error.message}; {done} instance {name}, which never held a machine", error.hint
     )
 
 
