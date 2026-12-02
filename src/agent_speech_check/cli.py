@@ -363,6 +363,8 @@ def _show_status(status: dict[str, Any]) -> None:
     # None for Orca, which asc starts or records itself, and for a remote key not read yet.
     if not status["connected"] and status["channel"] is not None:
         print(_connect_line(status))
+        if status["ssh"]:
+            print('NVDA not running there? Turn on its "Start NVDA after I sign in" setting')
     print(f"browse/focus: {status['browse_focus']}")
     print(f"speech: {status['lines']} lines kept, latest {status['latest']}")
     if status.get("panic_key"):
@@ -658,15 +660,21 @@ def _offer_update(nvda_dir: str | None) -> None:
         prompts.say_update(release, nvda_dir, input if sys.stdin.isatty() else None)
 
 
+def _scope(source: str) -> str:
+    """Where a setting lives, naming a named instance so it never reads as every instance's."""
+    name = paths.instance()
+    return f"instance {name}" if source == "global" and name else source
+
+
 def _config_change(settings: Config, args: argparse.Namespace) -> int:
     pref = prefs.find(args.name)
     where = edit.owner(settings, pref, args.mode)
     if args.action == "set":
         data, value = edit.set_value(settings, pref, args.values, where)
-        done = f"{pref.name} = {edit.show(value)} ({edit.label(where)})"
+        done = f"{pref.name} = {edit.show(value)} ({_scope(edit.label(where))})"
     else:
         data = edit.unset_value(settings, pref, where)
-        done = f"{pref.name} unset ({edit.label(where)})"
+        done = f"{pref.name} unset ({_scope(edit.label(where))})"
     # Command defaults are read by each command, so only a running mode's settings
     # and the panic key, which the daemon takes at its start, wait.
     # Asked before saving, so a failed look leaves the file as it was.
@@ -694,7 +702,7 @@ def cmd_config(args: argparse.Namespace) -> int:
     settings = load(config_file())
     if action == "list":
         for name, value, source in edit.entries(settings, args.mode):
-            print(f"{name} = {edit.show(value)} ({source})")
+            print(f"{name} = {edit.show(value)} ({_scope(source)})")
     elif action == "get":
         pref = prefs.find(args.name)
         values = {name: value for name, value, _ in edit.entries(settings, args.mode)}

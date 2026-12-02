@@ -300,6 +300,15 @@ def test_config_set_get_list_unset(
     )
     written = tomllib.loads((root / "instances" / "vm2" / "config.toml").read_text("utf-8"))
     assert written["remote"]["ssh"] == "me@vm"
+    # A named instance's settings are its own, so they never read as global.
+    monkeypatch.delenv("ASC_INSTANCE", raising=False)
+    set_out = run(capsys, "config", "set", "settle_ms", "50", "--instance", "vm2")[1]
+    assert set_out == "settle_ms = 50 (instance vm2)\n"
+    monkeypatch.delenv("ASC_INSTANCE", raising=False)
+    assert "settle_ms = 50 (instance vm2)\n" in run(capsys, "config", "--instance", "vm2")[1]
+    monkeypatch.delenv("ASC_INSTANCE", raising=False)
+    unset_out = run(capsys, "config", "unset", "settle_ms", "--instance", "vm2")[1]
+    assert unset_out == "settle_ms unset (instance vm2)\n"
 
 
 def test_config_errors(root: Path, capsys: pytest.CaptureFixture[str]) -> None:

@@ -253,6 +253,18 @@ Connect the remote NVDA using the details from `asc status` (host
   NVDA's config folder (typically `%APPDATA%\nvda` for an installed NVDA) while
   NVDA is closed. Avoid `>` in Windows PowerShell 5.1, which writes UTF-16.
   Note that this replaces that NVDA's existing settings.
+- Turn on "Start NVDA after I sign in" (NVDA Settings > General) on the remote
+  machine too, so NVDA runs after every reboot. Windows keeps that setting for
+  each user in the registry, not in `nvda.ini`, so `--nvda-ini` can't carry it.
+  Over ssh, as the user who signs in, for an installed NVDA (this replaces any
+  other tools Windows starts at sign-in for that user):
+
+  ```shell
+  reg add "HKCU\Software\Microsoft\Windows NT\CurrentVersion\Accessibility" /v Configuration /d nvda_nvda_v1 /f
+  ```
+
+  With both, NVDA connects on its own whenever the machine is up, also after
+  `asc` stops and starts again.
 - The key and certificate belong to the remote machine, not the instance: every
   instance that reaches it uses the same ones, so its `nvda.ini` is set up once,
   as long as the instances keep the same `port`.
@@ -791,7 +803,7 @@ Shows or changes the settings in `config.toml` (see
 
 | Action | Does |
 |---|---|
-| `list` | prints every setting as `name = value (source)`; the source is the mode's name, `global` or `default` (default when `ACTION` is omitted) |
+| `list` | prints every setting as `name = value (source)`; the source is the mode's name, `global` (`instance NAME` in a named instance) or `default` (default when `ACTION` is omitted) |
 | `get` | prints the value only |
 | `set` | changes it and prints `name = value (where)` |
 | `unset` | removes the setting and reverts to the default |
