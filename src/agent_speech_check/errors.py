@@ -223,6 +223,10 @@ class OrcaNeedsRestart(OperationalError):
     """Watch mode's Orca runs without asc's secret and can be restarted here."""
 
 
+class MachineTaken(OperationalError):
+    """Remote mode's other machine belongs to another instance."""
+
+
 class ProtocolError(OperationalError):
     """NVDA or Orca's helper sent something `asc` can't accept."""
 

@@ -26,13 +26,14 @@ from agent_speech_check.daemon.session import _read_start_error
 from agent_speech_check.errors import (
     DownloadFailed,
     FileUnusable,
+    MachineTaken,
     OperationalError,
     OrcaNeedsRestart,
     UsageError,
 )
 from agent_speech_check.nvda import launcher
 from agent_speech_check.nvda.nvda_config import RelayAddress
-from agent_speech_check.system import powershell, processes, wait, winapi
+from agent_speech_check.system import machine, paths, powershell, processes, wait, winapi
 
 
 @pytest.mark.windows
@@ -225,17 +226,46 @@ def test_a_leftover_copy_in_use_is_reported(tmp_path: Path) -> None:
     assert (dest / "nvda.exe").read_bytes() == b"old"
 
 
+def test_an_instance_refused_its_machine_goes_if_it_never_held_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for home in ("LOCALAPPDATA", "XDG_STATE_HOME"):
+        monkeypatch.setenv(home, str(tmp_path))
+    refused = MachineTaken("vm is instance vm1's machine", hint="use --instance vm1")
+    for name in ("vm1", "vm2"):
+        (paths.instance_root(name) / "remote").mkdir(parents=True)
+        (paths.instance_root(name) / "config.toml").write_text("mode = 'remote'\n")
+    lock, _ = machine.hold("asc ssh-ed25519 SHA256:vm", "vm1", "vm")
+    if isinstance(lock, int):
+        winapi.close_handle(lock)
+    else:
+        lock.close()
+    monkeypatch.setenv(paths.INSTANCE_VAR, "vm1")
+    assert session.forget_stray(refused) is refused
+    assert paths.instance_root("vm1").is_dir()
+    monkeypatch.setenv(paths.INSTANCE_VAR, "vm2")
+    got = session.forget_stray(refused)
+    assert (
+        got.message
+        == "vm is instance vm1's machine; removed instance vm2, which never held a machine"
+    )
+    assert (type(got), got.hint) == (MachineTaken, refused.hint)
+    assert not paths.instance_root("vm2").exists()
+
+
 def test_start_failure_keeps_its_message_and_category(tmp_path: Path) -> None:
     """The daemon writes why it never got going; `asc start` raises that, unwrapped, once."""
     for error, restart in (
         (OperationalError("busy", hint="close it"), False),
         (UsageError("bad", hint="fix it"), False),
         (OperationalError("orca is old", hint="restart"), True),
+        (MachineTaken("vm is instance a's machine", hint="use --instance a"), False),
     ):
         _write_start_error(tmp_path, error, restart_needed=restart)
         got = _read_start_error(tmp_path)
         assert got is not None
         assert isinstance(got, OrcaNeedsRestart) is restart
+        assert isinstance(got, MachineTaken) is isinstance(error, MachineTaken)
         assert (got.message, got.hint, got.exit_code) == (
             error.message,
             error.hint,

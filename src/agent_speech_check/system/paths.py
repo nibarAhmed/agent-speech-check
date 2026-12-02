@@ -61,9 +61,13 @@ def every_root() -> list[Path]:
     return [base_root(), *named]
 
 
+def instance_root(name: str) -> Path:
+    return base_root() / INSTANCES_DIR / name
+
+
 def state_root() -> Path:
     name = instance()
-    return base_root() if name is None else base_root() / INSTANCES_DIR / name
+    return base_root() if name is None else instance_root(name)
 
 
 def config_file() -> Path:

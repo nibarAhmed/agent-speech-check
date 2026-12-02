@@ -153,9 +153,10 @@ A Windows 11 computer with a Norwegian layout, to an en-US Windows 11 VM over Wi
   `HKCU\Keyboard Layout\Preload\1` (00000409), and `VkKeyScanW` mapped with it. Whether ssh
   sessions follow `Preload\1` for a user with another layout wasn't tested, so `asc type` maps
   only when the two agree. The PowerShell call, `Add-Type` included, took 1.2 s.
-- **Knowing the machine.** `ssh -v` prints `debug1: Server host key: TYPE SHA256:...` on each new
-  connection (0.3 s), the jump host's first with ProxyJump, and none over a shared
-  (ControlMaster) connection. The Windows MachineGuid would need PowerShell, which the Linux sshd
+- **Knowing the machine.** `ssh -v` prints `debug1: Authenticating to HOST:PORT as 'USER'` and
+  then `debug1: Server host key: TYPE SHA256:...` on each new connection (0.3 s), the jump
+  host's first with ProxyJump, and no host key over a shared (ControlMaster) connection. Both
+  OpenSSH 10.3 and OpenSSH for Windows 9.5 print them. The Windows MachineGuid would need PowerShell, which the Linux sshd
   that stands in for Windows in the e2e tunnel tests doesn't have.
 - **Two instances on one VM.** Both used port 26837 there and both said `tunnel up`, but NVDA
   reached only the first. The cause wasn't reproduced.

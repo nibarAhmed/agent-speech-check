@@ -27,6 +27,7 @@ from agent_speech_check.errors import (
     AscError,
     BadSetting,
     InternalError,
+    MachineTaken,
     NotRunning,
     OperationalError,
     OrcaNeedsRestart,
@@ -453,6 +454,8 @@ def cmd_start(args: argparse.Namespace) -> int:
     folder = mode_dir(target.mode)
     try:
         status = session.start(target, folder)
+    except MachineTaken as error:
+        raise session.forget_stray(error) from None
     except OrcaNeedsRestart:
         if not sys.stdin.isatty():
             raise

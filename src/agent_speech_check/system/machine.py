@@ -1,7 +1,8 @@
-"""Remote mode's other machine. One instance at a time holds it, and `asc type` maps
-characters to keys with its keyboard layout, not this computer's.
+"""Remote mode's other machine. It belongs to one instance, which alone holds it, and
+`asc type` maps characters to keys with its keyboard layout, not this computer's.
 
-The machine is known by its ssh host key, so an alias and an address for it match.
+The machine is known by its ssh host key and the user ssh logs in as, so an alias and an
+address for it match, and two users of one machine each run their own screen reader.
 """
 
 from __future__ import annotations
@@ -13,13 +14,14 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from agent_speech_check.errors import FileUnusable, OperationalError
+from agent_speech_check.errors import FileUnusable, MachineTaken, OperationalError, UsageError
 from agent_speech_check.inputs.keys import Layout
 from agent_speech_check.system import locks, paths, powershell, ssh
 from agent_speech_check.validate import Fields
 
 # A certificate's line goes on with its serial, ID and CA: only its type and fingerprint stay.
 _HOST_KEY = re.compile(r"debug1: Server host (?:key|certificate): (\S+ [^\s,]+)")
+_USER = re.compile(r"debug1: Authenticating to \S+ as '([^']+)'")
 # What `asc type` can type there: printable ASCII and Latin-1.
 CHARS = "".join(map(chr, (*range(0x20, 0x7F), *range(0xA1, 0x100))))
 _STANDARD = re.compile(r"0000([0-9a-fA-F]{4})")
@@ -62,7 +64,7 @@ async def claim(destination: str, owner: str, *, windows: bool) -> Machine:
     instance holds it. On Windows, also read its keyboard layout."""
     remote = powershell.command_line(f"$chars = {powershell.quote(CHARS)}{_LAYOUT_SCRIPT}")
     code, stdout, lines = await ssh.run_fresh(destination, remote if windows else "exit")
-    lock, folder = hold(host_key(destination, lines), owner, destination)
+    lock, folder = hold(identity(destination, lines), owner, destination)
     if not windows:
         return Machine(lock, folder, None)
     if code != 0:
@@ -73,37 +75,62 @@ async def claim(destination: str, owner: str, *, windows: bool) -> Machine:
         return Machine(lock, folder, None, error.message)
 
 
-def host_key(destination: str, lines: Sequence[str]) -> str:
-    """The other machine's host key, from ssh -v. The last one: with ProxyJump the jump
-    host's comes first."""
+def identity(destination: str, lines: Sequence[str]) -> str:
+    """The other machine's user and host key, from ssh -v. The last of each: with ProxyJump
+    the jump host's come first."""
+    users = [found.group(1) for line in lines if (found := _USER.match(line))]
     keys = [found.group(1) for line in lines if (found := _HOST_KEY.match(line))]
-    if not keys:
+    if not users or not keys:
         raise OperationalError(
-            f"ssh {destination} showed no host key, so asc can't tell the machine"
+            f"ssh {destination} showed no host key or user, so asc can't tell the machine"
         )
-    return keys[-1]
+    return f"{users[-1]} {keys[-1]}"
 
 
-def hold(key: str, owner: str, destination: str) -> tuple[locks.Lock, Path]:
-    """Hold the machine with host key `key` until this process exits. Also returns
-    the folder kept for it, which only the holder may change."""
-    name = hashlib.sha256(key.encode()).hexdigest()[:32]
-    folder = paths.base_root() / "machines"
+def _machines() -> Path:
+    return paths.base_root() / "machines"
+
+
+def _owner(path: Path) -> str:
+    """The instance an owner file names, or "" if none."""
+    try:
+        return paths.check_instance(path.read_text(encoding="utf-8").strip())
+    except (OSError, UsageError):
+        return ""
+
+
+def held_by(owner: str) -> bool:
+    """Whether a machine belongs to the instance `owner`."""
+    return any(_owner(path) == owner for path in _machines().glob("*.owner"))
+
+
+def hold(identity: str, owner: str, destination: str) -> tuple[locks.Lock, Path]:
+    """Hold the machine `identity` names until this process exits, for the instance `owner`.
+    Also returns the folder kept for it, which only the holder may change. The machine
+    belongs to the last instance that held it, while that instance exists."""
+    name = hashlib.sha256(identity.encode()).hexdigest()[:32]
+    folder = _machines()
+    owner_file = folder / f"{name}.owner"
+    other = _owner(owner_file)
+    if other not in ("", owner) and paths.instance_root(other).is_dir():
+        raise MachineTaken(
+            f"{destination} is instance {other}'s machine", hint=f"use --instance {other}"
+        )
     try:
         folder.mkdir(parents=True, exist_ok=True)
         lock = locks.take(folder / f"{name}.lock")
     except OSError as error:
         raise FileUnusable.from_os(folder, error) from None
-    owner_file = folder / f"{name}.owner"
     if lock is None:
-        try:
-            other = owner_file.read_text(encoding="utf-8").strip()[:100]
-        except OSError:
-            other = ""
-        raise OperationalError(
+        other = _owner(owner_file)
+        raise MachineTaken(
             f"{destination} is in use by {f'instance {other}' if other else 'another instance'}",
-            hint="wait until it stops, or ask the user",
+            hint=f"wait until it stops{f', then use --instance {other}' if other else ''}",
         )
+    # An instance has one machine, so one it moved away from is free again.
+    for path in folder.glob("*.owner"):
+        if path != owner_file and _owner(path) == owner:
+            path.unlink(missing_ok=True)
     paths.write_atomic(owner_file, owner)
     return lock, folder / name
 

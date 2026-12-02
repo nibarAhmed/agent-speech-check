@@ -210,10 +210,14 @@ asc start --mode remote --instance vm1
   forgetting `--instance` can never accidentally drive another agent's VM. You
   can still set `mode = "remote"` in the default instance as a reminder of your
   preferred mode, but running `asc start` without `--instance` exits 2.
-- One instance at a time uses a machine: while another running instance uses
-  it, `asc start` exits 3 and names that instance. `asc` knows the machine by
-  its SSH host key, so an alias and an address for it match when ssh picks
-  the same key type for both.
+- A machine belongs to one instance: the last one that ran on it, as long as
+  that instance exists. In any other instance, `asc start` exits 3 and names
+  the machine's instance to use instead. If the refused instance never ran on
+  a machine, `asc start` also removes it, since it was made for this one. To
+  move a machine to another instance, delete its old instance's folder.
+- `asc` knows the machine by its SSH host key and the user ssh logs in as, so
+  an alias and an address for it match when ssh picks the same key type for
+  both, and two users of one machine are two machines.
 - `asc start` exits 2 until both `ssh` and `os` are configured for remote mode.
 - `asc` runs your local `ssh` with `BatchMode=yes`, using your SSH keys, agent,
   config, and known hosts without ever prompting for a password. If SSH
@@ -265,9 +269,9 @@ Connect the remote NVDA using the details from `asc status` (host
 
   With both, NVDA connects on its own whenever the machine is up, also after
   `asc` stops and starts again.
-- The key and certificate belong to the remote machine, not the instance: every
-  instance that reaches it uses the same ones, so its `nvda.ini` is set up once,
-  as long as the instances keep the same `port`.
+- The key and certificate belong to the remote machine, not the instance: an
+  instance that takes the machine over keeps them, so its `nvda.ini` is set up
+  once, as long as the `port` stays the same.
 - `asc launch` is refused: start the app on the remote machine
   yourself, then use `asc wait`.
 
@@ -311,8 +315,8 @@ keys and stops `asc` immediately (and stops `asc`'s NVDA in desktop mode).
 `--instance NAME` (before or after the command), or the `ASC_INSTANCE`
 environment variable, selects a named instance: an isolated `asc` with its own
 `config.toml`, mode folders, and daemon running alongside the default instance
-and any other named instances. Use one per agent, such as when each drives a
-separate VM in remote mode (which only runs in a named instance).
+and any other named instances. Use one per machine in remote mode (which only
+runs in a named instance), shared by every agent that tests on that machine.
 
 - One daemon runs per instance; `asc start` refuses while one runs in any mode.
 - `NAME` must be 1 to 32 lowercase letters, digits, or `-`, starting with a

@@ -35,6 +35,7 @@ from agent_speech_check.errors import (
     AscError,
     ExpectationFailed,
     LaunchFailed,
+    MachineTaken,
     NoMatch,
     OperationalError,
     PortInUse,
@@ -550,7 +551,11 @@ async def _main(daemon: Daemon) -> None:
 
 
 def _write_start_error(folder: Path, error: AscError, *, restart_needed: bool = False) -> None:
-    detail = {**ipc.error_detail(error), "restart_needed": restart_needed}
+    detail = {
+        **ipc.error_detail(error),
+        "restart_needed": restart_needed,
+        "machine_taken": isinstance(error, MachineTaken),
+    }
     with contextlib.suppress(AscError):
         write_atomic(folder / START_ERROR_FILE, json.dumps(detail))
 
