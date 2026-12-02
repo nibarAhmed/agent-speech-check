@@ -229,15 +229,10 @@ def forget_stray(error: MachineTaken) -> AscError:
     mode: an agent made it for a machine another instance has. Its daemon may still be exiting,
     so wait for the daemon lock, which also keeps a new start out until this process exits."""
     name = paths.instance()
-    if name is None or machine.held_by(name):
+    held: list[locks.Lock] = []  # kept until the instance is gone: on Linux, closing it unlocks
+    if name is None or not _stray(name, held):
         return error
     root = paths.instance_root(name)
-    if any(path.is_dir() and path.name != "remote" for path in root.iterdir()):
-        return error
-    if not poll_until(lambda: locks.take(root / "daemon.lock") is not None, STOP_TIMEOUT_S, POLL_S):
-        return error
-    if machine.held_by(name):
-        return error
 
     def removed() -> bool:
         shutil.rmtree(root, ignore_errors=True)
@@ -248,6 +243,28 @@ def forget_stray(error: MachineTaken) -> AscError:
     return MachineTaken(
         f"{error.message}; removed instance {name}, which never held a machine", error.hint
     )
+
+
+def _stray(name: str, held: list[locks.Lock]) -> bool:
+    """Whether instance `name` never held a machine and has no other mode, with its daemon
+    lock taken into `held`, so nothing starts in it while it goes."""
+    root = paths.instance_root(name)
+
+    def locked() -> bool:
+        lock = locks.take(root / "daemon.lock")
+        if lock is not None:
+            held.append(lock)
+        return lock is not None
+
+    try:
+        return (
+            not machine.held_by(name)
+            and poll_until(locked, STOP_TIMEOUT_S, POLL_S)
+            and all(path.name == "remote" or not path.is_dir() for path in root.iterdir())
+            and not machine.held_by(name)
+        )
+    except OSError:
+        return False
 
 
 def _start_failed(exit_code: int | None, folder: Path) -> OperationalError:
