@@ -36,6 +36,8 @@ On Linux only desktop, watch and remote mode exist.
   Change one setting with `asc config set NAME VALUE [--mode M]`, and tell the user
   what you changed.
 - Never run `asc uninstall` unless the user explicitly asks to uninstall `asc`.
+- If `asc start` prints a note that the `asc` skill was updated, tell the user
+  so they can update their installed copy.
 - Shared and Windows desktop mode send keys to the user's desktop. Tell the user the
   panic key from `asc status` before you send any.
 - If the user names their own portable NVDA, set it for desktop mode

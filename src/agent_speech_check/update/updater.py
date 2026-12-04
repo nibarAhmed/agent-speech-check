@@ -44,6 +44,9 @@ log = logging.getLogger(__name__)
 REPO = "nibarAhmed/agent-speech-check"
 LATEST_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 DOWNLOAD_PREFIX = f"https://github.com/{REPO}/releases/download/"
+SKILL_URL = f"https://github.com/{REPO}#ai-agent-skill"
+# SHA-256 of plugins/agent-speech-check/skills/asc/SKILL.md (LF); test_plugin.py enforces it.
+SKILL_SHA256 = "af61e78017f95a0f418d6703766b78fbe2470b80cebb9cc1b147061ce25ba51d"
 # `uname -m` of the Linux machines a tarball is built for.
 LINUX_MACHINES = ("x86_64", "aarch64")
 # The tarball's one top folder, which holds versions/V and the `current` link.
@@ -84,6 +87,11 @@ def stamp() -> Path:
 def marker() -> Path:
     """Names the msiexec that installs an update, while it runs."""
     return folder() / "installing.json"
+
+
+def skill_seen() -> Path:
+    """The last SKILL.md SHA-256 this install saw."""
+    return folder() / "skill-seen"
 
 
 def asset_name(version: str, system: str = sys.platform, machine: str | None = None) -> str | None:
@@ -151,11 +159,15 @@ def defer(stamp: Path, now: float) -> None:
     os.utime(stamp, (then, then))
 
 
+def in_ci() -> bool:
+    return os.environ.get("CI", "").lower() not in ("", "0", "false")
+
+
 def enabled() -> bool:
     """On unless `CI` is set (a CI runner is thrown away after its job) or any
     instance's config says `auto_update = false`. A config that can't be read may
     say so too."""
-    if os.environ.get("CI", "").lower() not in ("", "0", "false"):
+    if in_ci():
         return False
     for root in every_root():
         try:
@@ -164,6 +176,28 @@ def enabled() -> bool:
         except AscError:
             return False
     return True
+
+
+def skill_changed(seen: Path, current: str = SKILL_SHA256) -> bool:
+    """Record `current` in `seen` and report True only when `seen` held another hash."""
+    try:
+        previous = seen.read_text(encoding="utf-8").strip()
+    except (FileNotFoundError, UnicodeDecodeError):
+        previous = ""
+    if previous == current:
+        return False
+    seen.parent.mkdir(parents=True, exist_ok=True)
+    write_atomic(seen, current + "\n")
+    return bool(previous)
+
+
+def skill_updated() -> bool:
+    """True once after an installed release updates SKILL.md."""
+    if installed_exe() is None or in_ci():
+        return False
+    with contextlib.suppress(OSError, AscError):
+        return skill_changed(skill_seen())
+    return False
 
 
 def install_root(exe: Path) -> Path | None:

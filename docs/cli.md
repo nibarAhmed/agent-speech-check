@@ -435,6 +435,9 @@ checks depends on the mode: see [Modes](#modes).
   still isn't connected, it says so and exits 0: `asc status` shows when it is.
 - Refuses if `asc` is already running, in this mode or another (the message
   names that mode), and exits 3 with the last daemon log lines if it fails to start.
+- For installed releases (outside `CI`), prints a one-time notice when the
+  bundled AI agent skill has changed since the last run so you can update your
+  installed skill (see [Updates](#updates)).
 
 ```shell
 asc start
@@ -920,6 +923,10 @@ An `asc` installed by the MSI, or unpacked from the Linux tarball as the
   `0`, or empty count as unset).
 - Non-release installs (such as running from a git clone) never update
   themselves.
+- When an installed release ships an updated AI agent skill, the next
+  `asc start` (outside `CI`) prints a one-time notice pointing to the skill
+  update instructions in the [README](../README.md#ai-agent-skill). `asc` never
+  modifies your installed skill files itself.
 
 ### Windows
 

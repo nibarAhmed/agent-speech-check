@@ -472,6 +472,11 @@ def cmd_start(args: argparse.Namespace) -> int:
     if target.own_reader and target.reader == "nvda" and config.value("connect")[0]:
         status = _connect_own_reader(folder, status)
     _show_status(status)
+    if updater.skill_updated():
+        print(
+            "Note: the asc skill was updated; update your installed skill "
+            f"(see {updater.SKILL_URL})"
+        )
     return 0
 
 
