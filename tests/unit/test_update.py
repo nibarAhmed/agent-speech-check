@@ -221,3 +221,55 @@ def test_unpack_switches_current_and_keeps_only_what_may_run(tmp_path: Path) -> 
     # The version this process runs from stays; the older one goes.
     assert sorted(path.name for path in (root / "versions").iterdir()) == ["0.4.0", "0.5.0"]
     assert sorted(path.name for path in root.iterdir()) == ["current", "versions"]
+
+
+def test_skill_changed_notifies_once_after_a_different_hash(tmp_path: Path) -> None:
+    seen = tmp_path / "update" / "skill-seen"
+    # Fresh install: seed silently, no notice.
+    assert not updater.skill_changed(seen, "aaa")
+    assert seen.read_text(encoding="utf-8").strip() == "aaa"
+    # Same skill: still silent.
+    assert not updater.skill_changed(seen, "aaa")
+    # Updated skill: notify once and record the new hash.
+    assert updater.skill_changed(seen, "bbb")
+    assert seen.read_text(encoding="utf-8").strip() == "bbb"
+    assert not updater.skill_changed(seen, "bbb")
+    # Empty or unreadable UTF-8 file: seed without notifying.
+    seen.write_text("", encoding="utf-8")
+    assert not updater.skill_changed(seen, "ccc")
+    assert seen.read_text(encoding="utf-8").strip() == "ccc"
+    seen.write_bytes(b"\xff\xfe")
+    assert not updater.skill_changed(seen, "ddd")
+    assert seen.read_text(encoding="utf-8").strip() == "ddd"
+
+
+@pytest.mark.usefixtures("state_home")
+def test_skill_updated_skips_uninstalled_and_ci(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen = updater.skill_seen()
+    seen.parent.mkdir(parents=True)
+    seen.write_text("0" * 64 + "\n", encoding="utf-8")
+    monkeypatch.delenv("CI", raising=False)
+    # Pytest runs from source, not an installed release, so it never notifies or overwrites.
+    assert not updater.skill_updated()
+    assert seen.read_text(encoding="utf-8").strip() == "0" * 64
+    monkeypatch.setenv("CI", "true")
+    assert not updater.skill_updated()
+
+
+@pytest.mark.linux
+@pytest.mark.usefixtures("state_home")
+def test_skill_updated_for_installed_release(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    exe = installed(tmp_path / "install" / "agent-speech-check", "0.8.5")
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", str(exe))
+    seen = updater.skill_seen()
+    seen.parent.mkdir(parents=True)
+    seen.write_text("0" * 64 + "\n", encoding="utf-8")
+    monkeypatch.setenv("CI", "true")
+    assert not updater.skill_updated()
+    monkeypatch.delenv("CI")
+    assert updater.skill_updated()
+    assert not updater.skill_updated()
+    assert seen.read_text(encoding="utf-8").strip() == updater.SKILL_SHA256

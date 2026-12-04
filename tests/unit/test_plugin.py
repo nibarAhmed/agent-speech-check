@@ -6,12 +6,15 @@ a manifest leaves Claude Code users on the old skill.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import tomllib
 from pathlib import Path
 from typing import Any
 
 import pytest
+
+from agent_speech_check.update import updater
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 PLUGIN = ROOT / "plugins" / "agent-speech-check"
@@ -52,3 +55,9 @@ def test_marketplace_lists_the_plugin_by_its_name_and_folder(marketplace: Path) 
     [entry] = load(marketplace)["plugins"]
     assert entry["name"] == PLUGIN.name
     assert (ROOT / source_path(entry)).resolve() == PLUGIN
+
+
+def test_skill_sha256_matches_skill_file() -> None:
+    text = (PLUGIN / "skills" / "asc" / "SKILL.md").read_text(encoding="utf-8")
+    actual = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    assert actual == updater.SKILL_SHA256, f"update updater.SKILL_SHA256 to {actual!r}"
