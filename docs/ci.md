@@ -8,11 +8,11 @@ Add `nibarAhmed/agent-speech-check@vX.Y.Z` to install `asc` (and a portable NVDA
 
 | Input | Default | Meaning |
 |---|---|---|
-| `version` | `latest` | `asc` release to install, like `1.2.3` or `v1.2.3`, or `latest` |
+| `version` | action's release | `asc` release to install, like `1.2.3` or `v1.2.3`, or `latest` |
 | `nvda` | `latest` | Windows only: NVDA version `asc get-nvda` installs, like `2026.2`, or `latest` |
 
 - **Minimum release:** the action ships in `v0.8.2` and later, and installs `asc` 0.8.1 or later (older releases have no `SHA256SUMS`).
-- **Pin both versions:** replace `vX.Y.Z` and `X.Y.Z` in the examples below with the same release tag and version number so the action and the installed `asc` stay in sync.
+- **Pinning:** by default the action installs its own release, so pinning `@vX.Y.Z` (or a commit SHA) pins both the action and `asc`, and Dependabot or Renovate updates them together. Pass `version: latest` to track the latest release, or a specific version like `1.2.3` to override it.
 - **What it does:** it installs that release from GitHub over HTTPS, checks its SHA-256 against the release's `SHA256SUMS`, puts `asc` on `PATH`, and on Windows runs `asc get-nvda`. Other runner OSes fail.
 
 ## Windows example
@@ -26,8 +26,6 @@ jobs:
       - name: Build app
         run: echo "Build your app here"
       - uses: nibarAhmed/agent-speech-check@vX.Y.Z
-        with:
-          version: X.Y.Z
       - name: Check screen reader speech
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
@@ -69,8 +67,6 @@ jobs:
       - name: Build app
         run: echo "Build your app here"
       - uses: nibarAhmed/agent-speech-check@vX.Y.Z
-        with:
-          version: X.Y.Z
       - name: Check screen reader speech
         run: |
           asc start --mode desktop

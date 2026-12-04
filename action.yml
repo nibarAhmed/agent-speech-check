@@ -6,8 +6,7 @@ branding:
 
 inputs:
   version:
-    description: The asc release to install, like 1.2.3 or v1.2.3, or latest.
-    default: latest
+    description: The asc release to install, like 1.2.3 or v1.2.3, or latest. Defaults to this action's own release.
   nvda:
     description: Windows only. The NVDA version asc get-nvda installs, like 2026.2, or latest.
     default: latest
@@ -25,10 +24,22 @@ runs:
       run: | # zizmor: ignore[github-env]
         $ErrorActionPreference = 'Stop'
         $releases = 'https://github.com/nibarAhmed/agent-speech-check/releases'
-        $version = $env:ASC_VERSION -replace '^v', ''
-        if ($version -eq 'latest') {
+        $version = ''
+        if (-not $env:ASC_VERSION) {
+          $inProject = $false
+          foreach ($line in Get-Content "$env:GITHUB_ACTION_PATH\pyproject.toml") {
+            if ($line -match '^\s*\[') {
+              $inProject = $line -match '^\s*\[\s*project\s*\]\s*(#.*)?$'
+            } elseif ($inProject -and $line -match '^\s*version\s*=\s*"([^"]+)"\s*(#.*)?$') {
+              $version = $Matches[1]
+              break
+            }
+          }
+        } elseif ($env:ASC_VERSION -eq 'latest') {
           $reply = Invoke-WebRequest "$releases/latest"
           $version = "$($reply.BaseResponse.RequestMessage.RequestUri)" -replace '^.*/v', ''
+        } else {
+          $version = $env:ASC_VERSION -replace '^v', ''
         }
         if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "not an asc version: $version" }
         $dir = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\asc-setup"
@@ -56,8 +67,31 @@ runs:
         ASC_VERSION: ${{ inputs.version }}
       run: | # zizmor: ignore[github-env]
         set -eu
-        ASC_VERSION=${ASC_VERSION#v}
-        [ "$ASC_VERSION" != latest ] || unset ASC_VERSION
+        if [ -z "${ASC_VERSION:-}" ]; then
+          ASC_VERSION=$(awk '
+            { sub(/\r$/, "") }
+            /^[ \t]*\[/ { in_project = /^[ \t]*\[[ \t]*project[ \t]*\]([ \t]*(#.*)?)?$/; next }
+            in_project && /^[ \t]*version[ \t]*=[ \t]*"[^"]+"([ \t]*(#.*)?)?$/ {
+              sub(/^[^"]*"/, "")
+              sub(/".*$/, "")
+              print
+              exit
+            }
+          ' "$GITHUB_ACTION_PATH/pyproject.toml")
+          if [ -z "$ASC_VERSION" ]; then
+            echo "could not read version from pyproject.toml" >&2
+            exit 1
+          fi
+          export ASC_VERSION
+        elif [ "$ASC_VERSION" = latest ]; then
+          unset ASC_VERSION
+        else
+          ASC_VERSION=${ASC_VERSION#v}
+          if [ -z "$ASC_VERSION" ]; then
+            echo "not an asc version: v" >&2
+            exit 1
+          fi
+        fi
         sh "$GITHUB_ACTION_PATH/installer/install.sh"
         echo "$HOME/.local/bin" >> "$GITHUB_PATH"
     - if: runner.os != 'Windows' && runner.os != 'Linux'

@@ -1,15 +1,12 @@
 name: Try the setup action
 
 # action.yml as a user's workflow runs it: install asc, then drive a real screen reader.
-# A PR that changes the action tries it with the latest release; release.yml, with the new one.
+# With no version input, uses: $/ installs this commit's asc release (on a PR, the current
+# release; from release.yml, the new one).
 on:
   pull_request:
     paths: [action.yml, installer/install.sh, .github/workflows/try-action.yml]
   workflow_call:
-    inputs:
-      version:
-        type: string
-        required: true
 
 permissions:
   contents: read
@@ -27,12 +24,11 @@ jobs:
         with:
           persist-credentials: false
       - uses: $/
-        with:
-          version: ${{ inputs.version || 'latest' }}
       # Without this, pwsh carries on past a failed asc command.
       - name: Use it
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
+          asc --version
           asc start --mode desktop
           asc launch notepad.exe --title Notepad
           asc press NVDA+T --expect Notepad
@@ -59,11 +55,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: $/
-        with:
-          version: ${{ inputs.version || 'latest' }}
       # Insert+T on Orca speaks the time.
       - name: Use it
         run: |
+          asc --version
           asc start --mode desktop
           asc press NVDA+T --expect "[0-9]"
       - if: always()
