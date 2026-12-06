@@ -674,7 +674,7 @@ H and Shift+H  Next and previous heading
 | Argument or option | Default | Meaning |
 |---|---|---|
 | `SEARCH` | none (all) | words that must all appear |
-| `--mode MODE` | the `mode` setting | whose NVDA or Orca to read |
+| `--mode MODE` | the `mode` setting, else remote | whose NVDA or Orca to read |
 | `--layout {desktop,laptop}` | `keys_layout`, desktop | the keyboard layout's keys |
 | `--lang LANG` | en | reference language, like `de` or `pt_BR`, falling back to `en` |
 | `--braille`, `--no-braille` | off | include NVDA's rows for braille displays |

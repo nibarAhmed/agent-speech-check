@@ -193,7 +193,7 @@ PREFS: tuple[Pref, ...] = (
         "choice",
         "desktop",
         choices=LAYOUTS,
-        about="NVDA keyboard layout for asc keys",
+        about="keyboard layout for asc keys",
     ),
     Pref("connect", GLOBAL, "bool", True, about="ask your NVDA to connect (Windows watch, shared)"),
     Pref("auto_update", GLOBAL, "bool", True, about="whether an installed asc updates itself"),
