@@ -16,7 +16,6 @@ from dataclasses import dataclass, fields
 from typing import Any
 
 from agent_speech_check.config import prefs
-from agent_speech_check.config.prefs import default_mode
 from agent_speech_check.config.targets import ORCA_MODES, defaults
 
 
@@ -63,7 +62,7 @@ def modes(*, named: bool, platform: str = sys.platform) -> tuple[Choice, ...]:
     )
     orca = defaults("desktop", platform=platform).reader == "orca"
     about = {**_MODE_ABOUT, **_ORCA_ABOUT} if orca else _MODE_ABOUT
-    return _choices(names, about, default="remote" if named else default_mode(platform))
+    return _choices(names, about, default=prefs.DEFAULT_MODE)
 
 
 NVDA_SOURCES = (

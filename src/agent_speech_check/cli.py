@@ -103,7 +103,7 @@ def _add_mode(parser: argparse.ArgumentParser, default: object = None) -> None:
         "--mode",
         choices=MODES,
         default=default,
-        help="mode to use (default: mode setting, else watch on Windows, desktop on Linux)",
+        help="mode to use (default: mode setting, else remote)",
     )
 
 
@@ -276,7 +276,7 @@ def _config_args(parser: argparse.ArgumentParser) -> None:
         _add_instance(sub, argparse.SUPPRESS)
         if action in ("get", "set", "unset"):
             sub.add_argument(
-                "name", metavar="NAME", help="setting name (run 'asc config list' to see all)"
+                "name", metavar="NAME", help="setting name (asc config --help lists them)"
             )
         if action == "set":
             sub.add_argument(
@@ -451,6 +451,9 @@ def cmd_start(args: argparse.Namespace) -> int:
     target = target.with_settings(settings).with_consent(args.i_understand)
     if target.launches_nvda and not launcher.running():
         _offer_update(target.nvda_dir)
+    session.check_instance(
+        target, defaulted=args.mode is None and config.value("mode")[1] == "default"
+    )
     folder = mode_dir(target.mode)
     try:
         status = session.start(target, folder)
@@ -727,7 +730,7 @@ def cmd_setup(args: argparse.Namespace) -> int:
     if not sys.stdin.isatty():
         raise UsageError(
             "asc setup asks questions, so it needs a terminal",
-            hint="use asc config set to change one setting",
+            hint="asc config set NAME VALUE changes one setting; asc config --help lists them",
         )
     try:
         return prompts.run_setup(input, replace_without_asking=args.yes)
@@ -768,9 +771,9 @@ COMMANDS: dict[str, Command] = {
     "start": Command(
         "start recording",
         """\
-Start the background daemon in --mode or the configured default mode (watch on
-Windows, desktop on Linux) using its settings from config.toml (see asc config).
-One daemon runs per instance and serves all other commands.
+Start the background daemon in --mode or the configured default mode (remote
+unless set) using its settings from config.toml (see asc config). One daemon
+runs per instance and serves all other commands.
 
 modes:
   watch    record your own running screen reader without sending keys
@@ -955,7 +958,10 @@ Show or change settings in config.toml. With no ACTION, prints every setting
 (same as asc config list). Mode-specific settings (port, nvda_dir, etc.) apply
 to --mode, or to the configured default mode if --mode is omitted. Global
 settings and command defaults (settle_ms, timeout_ms, etc.) do not take --mode.
-Command-line flags override command defaults.""",
+Command-line flags override command defaults.
+
+"""
+        + prefs.settings_help(),
         cmd_config,
         _config_args,
         examples="""\
@@ -1024,7 +1030,10 @@ def run(argv: Sequence[str] | None) -> int:
     if command.windows_only and sys.platform != "win32":
         raise UsageError(
             f"asc {args.command} needs Windows",
-            hint="on Linux, asc start runs Orca here, or remote mode reaches another machine",
+            hint=(
+                "on Linux, asc start --mode desktop runs Orca here, or remote mode reaches"
+                " another machine"
+            ),
         )
     if command.linux_only and sys.platform != "linux":
         raise UsageError(

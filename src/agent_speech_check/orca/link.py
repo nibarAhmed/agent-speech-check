@@ -65,7 +65,7 @@ def payload(start: dict[str, Any]) -> bytes:
 
 
 _ORCA_SETUP_HINT = (
-    "install Orca 51+, Xvfb, openbox, xdotool, dbus-daemon, gdbus, and python3 on that machine"
+    "install Orca 51+, Xvfb, openbox, xdotool, dbus-daemon, gdbus, and python3 where Orca runs"
 )
 
 
@@ -185,7 +185,7 @@ def _failed(kind: str, reason: str) -> Failed:
         return Failed(
             OperationalError(
                 f"asc can't hear your Orca: {reason}",
-                hint="start Orca first, or use asc start --mode desktop",
+                hint="start Orca first",
             )
         )
     if kind == "watch":

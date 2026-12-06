@@ -22,10 +22,11 @@ def write(tmp_path: Path, text: str) -> Path:
     return path
 
 
-def test_no_file_gives_the_platforms_default(tmp_path: Path) -> None:
-    target = resolve(tmp_path / "config.toml", None)
-    assert target == Target("watch", 6837, os="windows")
-    assert resolve(tmp_path / "config.toml", None, "linux") == defaults("desktop", None, "linux")
+def test_no_file_gives_remote_mode_everywhere(tmp_path: Path) -> None:
+    for platform in ("win32", "linux"):
+        target = resolve(tmp_path / "config.toml", None, platform)
+        assert target == defaults("remote", None, platform)
+        assert target.mode == "remote"
 
 
 def test_desktop_mode_on_linux_starts_orca() -> None:

@@ -57,7 +57,7 @@ def test_summary_follows_the_questions_each_mode_asks() -> None:
 @pytest.mark.parametrize(
     ("answer", "picked"),
     [
-        ("", "watch"),
+        ("", "remote"),
         ("2", "desktop"),
         (" Shared ", "shared"),
         ("4", "remote"),
@@ -90,7 +90,7 @@ def test_to_data_keeps_only_choices() -> None:
 
 
 def test_setup_watch(root: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    ask = Asker("", "laptop", "")
+    ask = Asker("watch", "laptop", "")
     assert run_setup(ask, replace_without_asking=False, platform="win32") == 0
     settings = load(root / "config.toml", platform="win32")
     assert settings.resolve(None).mode == "watch"
@@ -174,13 +174,14 @@ def test_setup_remote_in_the_default_instance_keeps_only_the_mode(
 def test_setup_on_linux_offers_what_orca_runs(
     root: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Enter picks desktop mode, then save: Orca needs no NVDA folder or layout.
-    ask = Asker("", "y")
+    # Desktop mode, then save: Orca needs no NVDA folder or layout.
+    ask = Asker("desktop", "y")
     run_setup(ask, replace_without_asking=False, platform="linux")
     out = capsys.readouterr().out
     assert ask.prompts[0] == "Choose 1 to 3: "
     assert "your own Orca" in out
-    assert "its own Orca on a hidden display (default)" in out
+    assert "its own Orca on a hidden display\n" in out
+    assert "reaches over ssh (default)\n" in out
     assert "Which NVDA" not in out
     assert "keyboard layout" not in out
     assert "While it runs" not in out
@@ -233,7 +234,7 @@ def test_setup_again_asks_before_replacing(root: Path, capsys: pytest.CaptureFix
     assert ask.prompts[0].endswith("Continue? y or n, default n: ")
     assert capsys.readouterr().out == "asc setup\nNothing changed.\n"
     assert (root / "config.toml").read_text(encoding="utf-8") == before
-    run_setup(Asker("y", "", "", "y"), replace_without_asking=False, platform="win32")
+    run_setup(Asker("y", "watch", "", "y"), replace_without_asking=False, platform="win32")
     assert load(root / "config.toml", platform="win32").resolve(None).mode == "watch"
 
 
@@ -241,12 +242,13 @@ def test_setup_replaces_a_broken_file(root: Path) -> None:
     """The way out of a file asc can't load: setup never reads it."""
     root.mkdir()
     (root / "config.toml").write_text("[watch\n", encoding="utf-8")
-    assert run_setup(Asker("y", "", "", "y"), replace_without_asking=False, platform="win32") == 0
+    ask = Asker("y", "watch", "", "y")
+    assert run_setup(ask, replace_without_asking=False, platform="win32") == 0
     assert load(root / "config.toml", platform="win32").resolve(None).mode == "watch"
 
 
 def test_setup_not_saved(root: Path) -> None:
-    run_setup(Asker("", "", "n"), replace_without_asking=True, platform="win32")
+    run_setup(Asker("watch", "", "n"), replace_without_asking=True, platform="win32")
     assert not (root / "config.toml").exists()
 
 

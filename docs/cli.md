@@ -61,8 +61,8 @@ asc [--help] [--version] [--instance NAME] COMMAND [OPTIONS] [ARGS]
 
 ## Modes
 
-`asc start` uses `--mode`, the `mode` setting, or the platform default (`watch`
-on Windows, `desktop` on Linux). There are four modes (`watch`, `desktop`,
+`asc start` uses `--mode`, the `mode` setting, or `remote`, on Windows and
+Linux alike. There are four modes (`watch`, `desktop`,
 `remote`, and `shared`, which is Windows-only and exits 2 on Linux). Each mode
 keeps its own folder and settings (see [Configuration](#configuration)).
 
@@ -207,9 +207,10 @@ asc start --mode remote --instance vm1
 ```
 
 - Remote mode only runs in a named [instance](#instances) (one per machine), so
-  forgetting `--instance` can never accidentally drive another agent's VM. You
-  can still set `mode = "remote"` in the default instance as a reminder of your
-  preferred mode, but running `asc start` without `--instance` exits 2.
+  forgetting `--instance` can never accidentally drive another agent's VM.
+  Remote is the default mode, but `asc start` without `--instance` exits 2,
+  with a hint that names the commands to set up an instance, or
+  `--mode desktop` to use this machine.
 - A machine belongs to one instance: the last one that ran on it, as long as
   that instance exists. In any other instance, `asc start` exits 3 and names
   the machine's instance to use instead. If the refused instance never ran on
@@ -325,7 +326,7 @@ runs in a named instance), shared by every agent that tests on that machine.
 - All instances share the portable NVDA created by `asc get-nvda`.
 - Watch and shared mode connect to your own screen reader, which only the
   default instance may join: named instances refuse them (exit 2), and
-  `asc setup` in a named instance does not offer them (remote is its default).
+  `asc setup` in a named instance does not offer them.
 - Running instances cannot share a relay port (`asc start` fails if the port
   is in use). Desktop mode automatically picks a free port. In remote mode,
   `port` binds on the remote machine, which one instance uses at a time.
@@ -365,7 +366,7 @@ broken setting belongs to a mode you are not currently using.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `mode` | watch, desktop on Linux | the mode `asc start` uses without `--mode` |
+| `mode` | remote | the mode `asc start` uses without `--mode` |
 | `panic_key` | Control+Shift+Alt+F12 | Windows desktop/shared only: the [panic key](#panic-key), written like an `asc press` gesture: at least one of Control, Alt, or Windows (optionally with Shift, never NVDA), followed by one non-modifier key |
 | `connect` | true | Windows watch/shared only: `asc start` asks your running NVDA to connect |
 | `auto_update` | true | an installed `asc` [updates itself](#updates); false in any instance's config turns that off |
@@ -421,7 +422,7 @@ checks depends on the mode: see [Modes](#modes).
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--mode MODE` | the `mode` setting | the mode to start, with its settings |
+| `--mode MODE` | the `mode` setting, else remote | the mode to start, with its settings |
 | `--nvda-setting SECTION.KEY=VALUE` | the mode's `nvda_settings` | an `nvda.ini` setting for the NVDA `asc` launches (repeatable) |
 | `--i-understand` | off | shared mode: yes, send keys into my own session |
 
@@ -443,7 +444,7 @@ checks depends on the mode: see [Modes](#modes).
 asc start
 asc start --mode desktop
 asc start --mode remote --instance vm1
-asc start --nvda-setting keyboard.speakTypedCharacters=False
+asc start --mode desktop --nvda-setting keyboard.speakTypedCharacters=False
 ```
 
 ### `asc stop`
@@ -673,7 +674,7 @@ H and Shift+H  Next and previous heading
 | Argument or option | Default | Meaning |
 |---|---|---|
 | `SEARCH` | none (all) | words that must all appear |
-| `--mode MODE` | the `mode` setting | whose NVDA or Orca to read |
+| `--mode MODE` | the `mode` setting, else remote | whose NVDA or Orca to read |
 | `--layout {desktop,laptop}` | `keys_layout`, desktop | the keyboard layout's keys |
 | `--lang LANG` | en | reference language, like `de` or `pt_BR`, falling back to `en` |
 | `--braille`, `--no-braille` | off | include NVDA's rows for braille displays |
@@ -789,10 +790,10 @@ Timings are not asked; change them with `asc config set` when needed.
 - Nothing is written until the last question, `Save?`; Ctrl+C stops without
   saving (exit 130).
 - Without a terminal it exits 2 at once, so a script never waits on it. Use
-  `asc config` there.
+  `asc config` there (`asc config --help` lists every setting).
 - It refuses while `asc` runs.
-- In a named [instance](#instances) it offers only desktop and remote
-  mode (remote by default).
+- Remote is the default answer. In a named [instance](#instances) it offers
+  only desktop and remote mode.
 - In the default instance, remote saves only `mode = "remote"` and says to run
   `asc setup --instance VMNAME`: remote mode runs only in a named instance.
 
@@ -817,6 +818,8 @@ Shows or changes the settings in `config.toml` (see
 | `unset` | removes the setting and reverts to the default |
 | `path` | prints where `config.toml` is (works even when the file is broken) |
 
+- `asc config --help` lists every setting: what it does, whether it is per
+  mode, and the values it takes.
 - Mode-specific settings are written to the table for `--mode`, or to the
   configured default `mode` if `--mode` is omitted. Global settings and
   command defaults do not accept `--mode` (exit 2); all of them except `mode`

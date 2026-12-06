@@ -106,8 +106,8 @@ jobs:
           # A watch-mode daemon from the installed asc, and its pid.
           function StartDaemon {
             $err = "$logs\start-$script:run.err"
-            Write-Host "[$script:run] asc start"
-            $p = Start-Process "$dir\asc.exe" 'start' -NoNewWindow -PassThru `
+            Write-Host "[$script:run] asc start --mode watch"
+            $p = Start-Process "$dir\asc.exe" 'start --mode watch' -NoNewWindow -PassThru `
               -RedirectStandardOutput NUL -RedirectStandardError $err
             $null = $p.Handle
             if (-not $p.WaitForExit(60000)) {
