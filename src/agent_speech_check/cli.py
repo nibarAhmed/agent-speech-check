@@ -40,7 +40,7 @@ from agent_speech_check.nvda import invite, keyref, launcher, nvda_config
 from agent_speech_check.nvda.nvda_config import Setting
 from agent_speech_check.orca import keyref as orca_keyref
 from agent_speech_check.orca import link as orca_link
-from agent_speech_check.system import paths
+from agent_speech_check.system import paths, winapi
 from agent_speech_check.system.paths import config_file, mode_dir, state_root
 from agent_speech_check.system.wait import poll_until
 from agent_speech_check.update import uninstall, updater
@@ -460,7 +460,7 @@ def cmd_start(args: argparse.Namespace) -> int:
     except MachineTaken as error:
         raise session.forget_stray(error) from None
     except OrcaNeedsRestart:
-        if not sys.stdin.isatty():
+        if not _has_terminal():
             raise
         if not prompts.confirm_orca_restart(input):
             cmd = orca_link.restart_command(orca_link.watch_secret_file())
@@ -668,7 +668,7 @@ def _offer_update(nvda_dir: str | None) -> None:
     """Before desktop mode starts its NVDA, say if NV Access has a newer one."""
     release = launcher.update_for(launcher.folder_for(nvda_dir) / "nvda.exe")
     if release is not None:
-        prompts.say_update(release, nvda_dir, input if sys.stdin.isatty() else None)
+        prompts.say_update(release, nvda_dir, input if _has_terminal() else None)
 
 
 def _scope(source: str) -> str:
@@ -726,8 +726,14 @@ def cmd_config(args: argparse.Namespace) -> int:
 # ---------------------------------------------------------------- setup
 
 
-def cmd_setup(args: argparse.Namespace) -> int:
+def _has_terminal() -> bool:
     if not sys.stdin.isatty():
+        return False
+    return sys.platform != "win32" or winapi.is_console(sys.stdin.fileno())
+
+
+def cmd_setup(args: argparse.Namespace) -> int:
+    if not _has_terminal():
         raise UsageError(
             "asc setup asks questions, so it needs a terminal",
             hint="asc config set NAME VALUE changes one setting; asc config --help lists them",
@@ -743,7 +749,7 @@ def cmd_uninstall(args: argparse.Namespace) -> int:
     planned = uninstall.plan()
     keep_data = args.keep_data
     if not args.yes:
-        if not sys.stdin.isatty():
+        if not _has_terminal():
             raise UsageError(
                 "asc uninstall asks to confirm, so it needs a terminal",
                 hint="pass --yes to uninstall without prompts",
