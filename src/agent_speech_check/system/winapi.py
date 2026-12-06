@@ -249,6 +249,18 @@ def close_handle(handle: int) -> None:
     _kernel32.CloseHandle(handle)
 
 
+_kernel32.GetConsoleMode.argtypes = [wintypes.HANDLE, wintypes.LPDWORD]
+
+
+def is_console(fd: int) -> bool:
+    """Whether a file descriptor is a console, which NUL, also a character device, is not."""
+    if sys.platform != "win32":
+        return False
+    import msvcrt  # noqa: PLC0415 - Windows only
+
+    return bool(_kernel32.GetConsoleMode(msvcrt.get_osfhandle(fd), ctypes.byref(wintypes.DWORD())))
+
+
 # ---------------------------------------------------------------- file version
 
 _version = _dll("version")

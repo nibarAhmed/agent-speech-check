@@ -252,9 +252,19 @@ def test_setup_not_saved(root: Path) -> None:
     assert not (root / "config.toml").exists()
 
 
-def test_setup_needs_a_terminal(root: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    # pytest's stdin is not a terminal, as an agent's is not.
-    assert main(["setup"]) == 2
+@pytest.mark.parametrize("null_stdin", [False, True])
+def test_setup_needs_a_terminal(
+    root: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    null_stdin: bool,
+) -> None:
+    # pytest's stdin is not a terminal, as an agent's is not. Nor is the null device,
+    # though Windows' NUL is a character device, so isatty takes it for one.
+    with Path(os.devnull).open(encoding="utf-8") as devnull:
+        if null_stdin:
+            monkeypatch.setattr(sys, "stdin", devnull)
+        assert main(["setup"]) == 2
     assert "asc setup asks questions, so it needs a terminal" in capsys.readouterr().err
     assert not root.exists()
 
