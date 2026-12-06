@@ -11,8 +11,7 @@ A command default in `[defaults]` gives way to its flag on the command line.
 from __future__ import annotations
 
 import difflib
-import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from agent_speech_check.daemon import ipc
@@ -24,14 +23,7 @@ GLOBAL = "global"
 PER_MODE = "per mode"
 
 MODES = ("watch", "desktop", "shared", "remote")
-
-
-def default_mode(platform: str) -> str:
-    """On Linux desktop mode starts Orca."""
-    return "watch" if platform == "win32" else "desktop"
-
-
-DEFAULT_MODE = default_mode(sys.platform)
+DEFAULT_MODE = "remote"
 
 LAYOUTS = ("desktop", "laptop")
 # What the screen reader's machine runs: NVDA on Windows, Orca on Linux.
@@ -51,10 +43,20 @@ class Pref:
     low: int = 0
     high: int = 0
     choices: tuple[str, ...] = ()
+    about: str = field(kw_only=True)  # one short line for `asc config --help`
 
     @property
     def is_list(self) -> bool:
         return self.kind == "settings"
+
+    @property
+    def values(self) -> str:
+        """What `asc config set` takes, in words."""
+        if self.kind == "choice":
+            return "|".join(self.choices)
+        if self.kind == "int":
+            return f"{self.low} to {self.high}"
+        return _VALUES[self.kind]
 
     def check(self, raw: object, where: str) -> Value:  # noqa: PLR0911 - one return per kind
         """A value from the file, checked on its own. Rules across settings
@@ -116,23 +118,99 @@ class Pref:
         return text
 
 
+_VALUES = {
+    "bool": "true|false",
+    "destination": "USER@HOST, or a Host from your ssh config",
+    "path": "a full path",
+    "hotkey": f"a hotkey like {keys.PANIC_KEY}",
+    "settings": "section.key=value, one or more",
+}
+
 PREFS: tuple[Pref, ...] = (
-    Pref("mode", GLOBAL, "choice", DEFAULT_MODE, choices=MODES),
-    Pref("panic_key", GLOBAL, "hotkey", keys.PANIC_KEY),
-    Pref("port", PER_MODE, "int", low=1, high=65535),
-    Pref("os", PER_MODE, "choice", choices=OSES),
-    Pref("ssh", PER_MODE, "destination"),
-    Pref("nvda_dir", PER_MODE, "path"),
-    Pref("nvda_settings", PER_MODE, "settings"),
-    Pref("restart_orca", PER_MODE, "choice", choices=RESTART_ORCA),
-    Pref("settle_ms", GLOBAL, "int", ipc.DEFAULT_SETTLE_MS, *ipc.SETTLE_MS),
-    Pref("timeout_ms", GLOBAL, "int", ipc.DEFAULT_TIMEOUT_MS, 1, ipc.MAX_TIMEOUT_MS),
-    Pref("launch_timeout_ms", GLOBAL, "int", ipc.DEFAULT_LAUNCH_TIMEOUT_MS, 1, ipc.MAX_TIMEOUT_MS),
-    Pref("keys_layout", GLOBAL, "choice", "desktop", choices=LAYOUTS),
-    Pref("connect", GLOBAL, "bool", True),
-    Pref("auto_update", GLOBAL, "bool", True),
+    Pref(
+        "mode",
+        GLOBAL,
+        "choice",
+        DEFAULT_MODE,
+        choices=MODES,
+        about="what asc start runs without --mode",
+    ),
+    Pref(
+        "panic_key",
+        GLOBAL,
+        "hotkey",
+        keys.PANIC_KEY,
+        about="stops asc and releases keys (Windows desktop, shared)",
+    ),
+    Pref(
+        "port",
+        PER_MODE,
+        "int",
+        low=1,
+        high=65535,
+        about="NVDA's relay port (remote: on the other machine)",
+    ),
+    Pref("os", PER_MODE, "choice", choices=OSES, about="what the other machine runs (remote)"),
+    Pref("ssh", PER_MODE, "destination", about="how ssh reaches the other machine (remote)"),
+    Pref("nvda_dir", PER_MODE, "path", about="your own portable NVDA (Windows desktop)"),
+    Pref("nvda_settings", PER_MODE, "settings", about="NVDA settings to apply (Windows desktop)"),
+    Pref(
+        "restart_orca",
+        PER_MODE,
+        "choice",
+        choices=RESTART_ORCA,
+        about="whether asc may restart your Orca (Linux watch)",
+    ),
+    Pref(
+        "settle_ms",
+        GLOBAL,
+        "int",
+        ipc.DEFAULT_SETTLE_MS,
+        *ipc.SETTLE_MS,
+        about="quiet time press and type wait for before they return",
+    ),
+    Pref(
+        "timeout_ms",
+        GLOBAL,
+        "int",
+        ipc.DEFAULT_TIMEOUT_MS,
+        1,
+        ipc.MAX_TIMEOUT_MS,
+        about="wait and --expect give up after this",
+    ),
+    Pref(
+        "launch_timeout_ms",
+        GLOBAL,
+        "int",
+        ipc.DEFAULT_LAUNCH_TIMEOUT_MS,
+        1,
+        ipc.MAX_TIMEOUT_MS,
+        about="launch gives up after this",
+    ),
+    Pref(
+        "keys_layout",
+        GLOBAL,
+        "choice",
+        "desktop",
+        choices=LAYOUTS,
+        about="NVDA keyboard layout for asc keys",
+    ),
+    Pref("connect", GLOBAL, "bool", True, about="ask your NVDA to connect (Windows watch, shared)"),
+    Pref("auto_update", GLOBAL, "bool", True, about="whether an installed asc updates itself"),
 )
 BY_NAME = {pref.name: pref for pref in PREFS}
+
+
+def settings_help() -> str:
+    """Each setting on one line, for `asc config --help`."""
+    width = max(len(pref.name) for pref in PREFS)
+    lines = [
+        f"  {pref.name.ljust(width)}  {pref.about}"
+        f"{', per mode' if pref.scope == PER_MODE else ''}; {pref.values}"
+        for pref in PREFS
+    ]
+    return "\n".join(["settings (NAME  WHAT IT DOES; VALUES):", *lines])
+
 
 # Keys each part of the file may hold.
 MODE_KEYS = tuple(p.name for p in PREFS if p.scope == PER_MODE)

@@ -12,7 +12,7 @@
     nvda_dir = 'C:\\nvda'
     nvda_settings = ["keyboard.speakTypedCharacters=False"]
 
-`mode` is what `asc start` uses without `--mode` (if not set: watch, or desktop on Linux). A mode
+`mode` is what `asc start` uses without `--mode` (if not set: remote). A mode
 without a table gets its defaults. `--nvda-setting` is added at
 `asc start` and is not kept. The whole file is checked when it is read, so a
 bad table fails every command, not only the ones that use it.
@@ -31,11 +31,12 @@ import tomlkit
 import tomlkit.exceptions
 
 from agent_speech_check.config import prefs
-from agent_speech_check.config.prefs import DEFAULT_MODE, MODES, default_mode
+from agent_speech_check.config.prefs import DEFAULT_MODE, MODES
 from agent_speech_check.errors import FileUnusable, UsageError, bad_field
 from agent_speech_check.inputs.keys import PANIC_KEY, Hotkey, parse_hotkey
 from agent_speech_check.nvda import nvda_config
 from agent_speech_check.nvda.nvda_config import Setting
+from agent_speech_check.system import paths
 from agent_speech_check.validate import Fields
 
 WATCH_PORT = 6837
@@ -184,14 +185,15 @@ def check_runnable(target: Target) -> None:
     if target.mode == "remote":
         missing = [name for name in ("ssh", "os") if getattr(target, name) is None]
         if missing:
+            instance = paths.instance()
             sets = ", then ".join(
                 f"asc config set {name} {'USER@HOST' if name == 'ssh' else 'windows|linux'}"
-                " --mode remote --instance VMNAME"
+                f" --mode remote --instance {instance or 'VMNAME'}"
                 for name in missing
             )
             raise UsageError(
                 f"remote mode needs {' and '.join(missing)}: which machine, and what it runs",
-                hint=sets,
+                hint=sets if instance else f"{sets}; or --mode desktop for this machine",
             )
     elif target.reader == "orca" and target.mode not in ORCA_MODES:
         raise UsageError(
@@ -282,7 +284,7 @@ class Config:
     @classmethod
     def from_data(cls, data: dict[str, Any], file: str, platform: str = sys.platform) -> Config:
         top = Fields(data, file, UsageError, ("mode", "defaults", *MODES))
-        mode = top.choice("mode", MODES) if top.has("mode") else default_mode(platform)
+        mode = top.choice("mode", MODES) if top.has("mode") else DEFAULT_MODE
         globals_ = Fields(
             data.get("defaults", {}), f"{file}: [defaults]", UsageError, prefs.DEFAULTS_KEYS
         )

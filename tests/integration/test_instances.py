@@ -72,18 +72,17 @@ def test_instances_run_side_by_side(env: Env, monkeypatch: pytest.MonkeyPatch) -
             vm1_daemon.wait(timeout=5)
 
 
+@pytest.mark.usefixtures("env")
 @pytest.mark.parametrize("mode", ["watch", pytest.param("shared", marks=pytest.mark.windows)])
-def test_each_mode_runs_in_its_kind_of_instance(env: Env, mode: str) -> None:
+def test_each_mode_runs_in_its_kind_of_instance(mode: str) -> None:
     result = run_asc("start", "--mode", mode, "--i-understand", "--instance", "vm1")
     assert result.returncode == 2
     assert "only the default instance may join" in result.stderr
-    env.config(UNREACHABLE)
-    result = run_asc("start", "--mode", "remote")
+    # A fresh install: remote mode, with neither ssh nor os.
+    result = run_asc("start")
     assert result.returncode == 2, result.stderr
     assert "remote mode runs only in a named instance, one per VM" in result.stderr
-    assert result.stderr.endswith(
-        "hint: asc start --mode remote --instance VMNAME (asc status --all lists instances)\n"
-    )
+    assert "then asc start --instance NAME" in result.stderr
 
 
 def test_remote_mode_needs_a_machine_that_answers(

@@ -84,7 +84,8 @@ def test_orca_reads_a_form(
     form = tmp_path / "form.py"
     form.write_text(FORM, encoding="utf-8")
     assert not left_running()
-    started = run_asc("start")  # desktop, the default on Linux, or the instance's remote mode
+    # The instance's remote mode over ssh, else desktop mode here.
+    started = run_asc("start", *([] if over_ssh else ["--mode", "desktop"]))
     assert started.returncode == 0, started.stderr
     try:
         launched = run_asc("launch", f"/usr/bin/python3 {form}", "--title", "asc e2e form")
@@ -133,7 +134,7 @@ def test_orca_browses_a_page(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     page = tmp_path / "page.html"
     page.write_text(PAGE, encoding="utf-8")
     assert not left_running()
-    started = run_asc("start")
+    started = run_asc("start", "--mode", "desktop")
     assert started.returncode == 0, started.stderr
     try:
         firefox = f"firefox --profile {profile} --no-remote {page.as_uri()}"
@@ -406,9 +407,10 @@ def test_keys_reads_orcas_own_help(
         (home / "config.toml").write_text(remote, encoding="utf-8")
         # Only the other machine's help, which ssh reads with its own environment.
         monkeypatch.setenv("XDG_DATA_DIRS", str(tmp_path))
-    found = run_asc("keys", "browse", "mode")
+    mode = [] if over_ssh else ["--mode", "desktop"]
+    found = run_asc("keys", *mode, "browse", "mode")
     assert "Orca+A  Switch between browse mode and focus mode" in found.stdout.splitlines(), (
         found.stderr
     )
-    laptop = run_asc("keys", "--layout", "laptop", "title", "bar")
+    laptop = run_asc("keys", *mode, "--layout", "laptop", "title", "bar")
     assert laptop.stdout.splitlines() == ["Orca+Slash  Present the title bar"], laptop.stderr

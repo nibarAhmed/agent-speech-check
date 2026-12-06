@@ -61,8 +61,8 @@ asc [--help] [--version] [--instance NAME] COMMAND [OPTIONS] [ARGS]
 
 ## Modes
 
-`asc start` uses `--mode`, the `mode` setting, or the platform default (`watch`
-on Windows, `desktop` on Linux). There are four modes (`watch`, `desktop`,
+`asc start` uses `--mode`, the `mode` setting, or `remote`, on Windows and
+Linux alike. There are four modes (`watch`, `desktop`,
 `remote`, and `shared`, which is Windows-only and exits 2 on Linux). Each mode
 keeps its own folder and settings (see [Configuration](#configuration)).
 
@@ -207,9 +207,10 @@ asc start --mode remote --instance vm1
 ```
 
 - Remote mode only runs in a named [instance](#instances) (one per machine), so
-  forgetting `--instance` can never accidentally drive another agent's VM. You
-  can still set `mode = "remote"` in the default instance as a reminder of your
-  preferred mode, but running `asc start` without `--instance` exits 2.
+  forgetting `--instance` can never accidentally drive another agent's VM.
+  Remote is the default mode, but `asc start` without `--instance` exits 2,
+  with a hint that names the commands to set up an instance, or
+  `--mode desktop` to use this machine.
 - A machine belongs to one instance: the last one that ran on it, as long as
   that instance exists. In any other instance, `asc start` exits 3 and names
   the machine's instance to use instead. If the refused instance never ran on
@@ -365,7 +366,7 @@ broken setting belongs to a mode you are not currently using.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `mode` | watch, desktop on Linux | the mode `asc start` uses without `--mode` |
+| `mode` | remote | the mode `asc start` uses without `--mode` |
 | `panic_key` | Control+Shift+Alt+F12 | Windows desktop/shared only: the [panic key](#panic-key), written like an `asc press` gesture: at least one of Control, Alt, or Windows (optionally with Shift, never NVDA), followed by one non-modifier key |
 | `connect` | true | Windows watch/shared only: `asc start` asks your running NVDA to connect |
 | `auto_update` | true | an installed `asc` [updates itself](#updates); false in any instance's config turns that off |
@@ -789,7 +790,7 @@ Timings are not asked; change them with `asc config set` when needed.
 - Nothing is written until the last question, `Save?`; Ctrl+C stops without
   saving (exit 130).
 - Without a terminal it exits 2 at once, so a script never waits on it. Use
-  `asc config` there.
+  `asc config` there (`asc config --help` lists every setting).
 - It refuses while `asc` runs.
 - In a named [instance](#instances) it offers only desktop and remote
   mode (remote by default).
@@ -817,6 +818,8 @@ Shows or changes the settings in `config.toml` (see
 | `unset` | removes the setting and reverts to the default |
 | `path` | prints where `config.toml` is (works even when the file is broken) |
 
+- `asc config --help` lists every setting: what it does, whether it is per
+  mode, and the values it takes.
 - Mode-specific settings are written to the table for `--mode`, or to the
   configured default `mode` if `--mode` is omitted. Global settings and
   command defaults do not accept `--mode` (exit 2); all of them except `mode`

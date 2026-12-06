@@ -138,7 +138,7 @@ def _spawn(target: Target, folder: Path) -> subprocess.Popen[bytes]:
         return spawn.detached(spawn.asc_command("_daemon", target.to_json()), err, folder)
 
 
-def check_instance(target: Target, command: str) -> None:
+def check_instance(target: Target) -> None:
     """Refuse a mode this kind of instance doesn't run."""
     named = paths.instance() is not None
     if target.own_reader and named:
@@ -151,15 +151,18 @@ def check_instance(target: Target, command: str) -> None:
         raise UsageError(
             "remote mode runs only in a named instance, one per VM",
             hint=(
-                f"asc {command} --mode remote --instance VMNAME (asc status --all lists instances)"
+                "asc config set ssh USER@HOST --mode remote --instance NAME, the same for"
+                " os windows|linux, then asc start --instance NAME (asc status --all lists"
+                " instances); or asc start --mode desktop for this machine"
             ),
         )
 
 
 def precheck(target: Target) -> None:
     """Check what can fail cheaply or must happen before spawning the daemon."""
+    # The instance first: a fresh install's bare `asc start` (remote) lacks ssh and os too.
+    check_instance(target)
     check_runnable(target)
-    check_instance(target, "start")
     if target.mode == "shared" and not target.consent:
         raise SharedNeedsConsent
 

@@ -6,24 +6,31 @@ description: Check what a screen reader (NVDA on Windows, Orca on Linux) actuall
 # asc: hear what the screen reader says
 
 `asc` records every utterance of the screen reader, NVDA on Windows or Orca on
-Linux, as numbered lines. If `asc` isn't on PATH, ask the user to install it (the
-MSI on Windows, `install.sh` on Linux, as the README says) from
-https://github.com/nibarAhmed/agent-speech-check/releases/latest. `asc --help` and
-`asc <command> --help` are short and exact; trust them over this file.
+Linux, as numbered lines. `asc --help` and `asc <command> --help` are short and
+exact; trust them over this file.
+
+If `asc` isn't installed, install it from
+https://github.com/nibarAhmed/agent-speech-check/releases/latest:
+
+- Windows: download `agent-speech-check-VERSION.msi` and `SHA256SUMS`, check that
+  the MSI's SHA-256 matches its line there, then run `msiexec /i FILE /qn` (a
+  per-user install, no admin needed).
+- Linux: `curl -fsSL https://github.com/nibarAhmed/agent-speech-check/releases/latest/download/install.sh | sh`
 
 ## Mode
 
-`asc start` uses the configured mode (`asc config list` shows it). Pass `--mode`
+`asc start` uses the configured mode (`asc config list` shows it; remote unless
+set). Pass `--mode`
 only when the user asks for a mode. If the configured mode can't do the task,
 stop and ask the user to switch to the mode this table suggests:
 
 | Need | Mode |
 |---|---|
+| Press keys on another machine, like a VM, over ssh | `remote` with `os windows` (NVDA, the user starts and connects it; `launch` is refused) or `os linux` (Orca) |
 | Hear the user's own screen reader while you act some other way (browser tools, tests, the user) | `watch` (never sends keys) |
 | Press keys yourself, and no NVDA runs on this machine | `desktop` (needs `asc get-nvda` once) |
-| Press keys yourself on Linux | `desktop` (the default there: its own Orca on a hidden display) |
+| Press keys yourself on Linux | `desktop` (its own Orca on a hidden display) |
 | Press keys in the user's real session | `shared`, only when the user explicitly asks in this conversation; only then add `--i-understand` |
-| Press keys on a machine the user set up, over ssh | `remote` with `os windows` (NVDA, the user starts and connects it; `launch` is refused) or `os linux` (Orca) |
 
 On Linux only desktop, watch and remote mode exist.
 
@@ -32,9 +39,8 @@ On Linux only desktop, watch and remote mode exist.
 - Never run a screen reader binary or installer on the host yourself: a second
   one replaces the user's screen reader. `asc get-nvda` and `asc start` are safe.
 - Never stop the user's screen reader.
-- Never run `asc setup`: it asks questions and replaces all the user's settings.
-  Change one setting with `asc config set NAME VALUE [--mode M]`, and tell the user
-  what you changed.
+- Change one setting with `asc config set NAME VALUE [--mode M]`, and tell the
+  user what you changed. `asc config --help` lists every setting.
 - Never run `asc uninstall` unless the user explicitly asks to uninstall `asc`.
 - If `asc start` prints a note that the `asc` skill was updated, tell the user
   so they can update their installed copy.
@@ -50,8 +56,7 @@ On Linux only desktop, watch and remote mode exist.
   need to ask before configuring it. Name it after the machine and pass
   `--instance NAME` (or set `ASC_INSTANCE=NAME`) on every command, including
   `asc stop`:
-  1. `asc config set mode remote --instance NAME`, then
-     `asc config set ssh USER@HOST --mode remote --instance NAME` and
+  1. `asc config set ssh USER@HOST --mode remote --instance NAME` and
      `asc config set os windows --mode remote --instance NAME` (`linux` for Orca).
   2. `asc start --instance NAME`. Because `ssh` runs non-interactively (no
      password prompts), if it fails with an SSH setup error, ask the user to run
