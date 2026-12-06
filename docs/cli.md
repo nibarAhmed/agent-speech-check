@@ -326,7 +326,7 @@ runs in a named instance), shared by every agent that tests on that machine.
 - All instances share the portable NVDA created by `asc get-nvda`.
 - Watch and shared mode connect to your own screen reader, which only the
   default instance may join: named instances refuse them (exit 2), and
-  `asc setup` in a named instance does not offer them (remote is its default).
+  `asc setup` in a named instance does not offer them.
 - Running instances cannot share a relay port (`asc start` fails if the port
   is in use). Desktop mode automatically picks a free port. In remote mode,
   `port` binds on the remote machine, which one instance uses at a time.
@@ -422,7 +422,7 @@ checks depends on the mode: see [Modes](#modes).
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--mode MODE` | the `mode` setting | the mode to start, with its settings |
+| `--mode MODE` | the `mode` setting, else remote | the mode to start, with its settings |
 | `--nvda-setting SECTION.KEY=VALUE` | the mode's `nvda_settings` | an `nvda.ini` setting for the NVDA `asc` launches (repeatable) |
 | `--i-understand` | off | shared mode: yes, send keys into my own session |
 
@@ -444,7 +444,7 @@ checks depends on the mode: see [Modes](#modes).
 asc start
 asc start --mode desktop
 asc start --mode remote --instance vm1
-asc start --nvda-setting keyboard.speakTypedCharacters=False
+asc start --mode desktop --nvda-setting keyboard.speakTypedCharacters=False
 ```
 
 ### `asc stop`
@@ -792,8 +792,8 @@ Timings are not asked; change them with `asc config set` when needed.
 - Without a terminal it exits 2 at once, so a script never waits on it. Use
   `asc config` there (`asc config --help` lists every setting).
 - It refuses while `asc` runs.
-- In a named [instance](#instances) it offers only desktop and remote
-  mode (remote by default).
+- Remote is the default answer. In a named [instance](#instances) it offers
+  only desktop and remote mode.
 - In the default instance, remote saves only `mode = "remote"` and says to run
   `asc setup --instance VMNAME`: remote mode runs only in a named instance.
 

@@ -20,9 +20,10 @@ https://github.com/nibarAhmed/agent-speech-check/releases/latest:
 ## Mode
 
 `asc start` uses the configured mode (`asc config list` shows it; remote unless
-set). Pass `--mode`
-only when the user asks for a mode. If the configured mode can't do the task,
-stop and ask the user to switch to the mode this table suggests:
+set). Pass `--mode` only when the user asks for a mode, or on Linux with nothing
+configured, where `--mode desktop` runs asc's own Orca on a hidden display. If
+the configured mode can't do the task, stop and ask the user to switch to the
+mode this table suggests:
 
 | Need | Mode |
 |---|---|
