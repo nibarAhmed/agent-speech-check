@@ -101,8 +101,9 @@ commands (Orca's desktop layout, the one asc's own Orca uses):
 | Say the time | `NVDA+F12` | `Orca+T` |
 
 `asc keys WORDS` searches the screen reader's own key reference, as in
-`asc keys browse mode`; add `--layout laptop` for a laptop layout. In remote
-mode it reads the other machine's: pass the same `--instance`.
+`asc keys browse mode`; add `--layout laptop` for a laptop layout. Pass the
+same `--mode` and `--instance` as `asc start`; in remote mode it reads the other
+machine's.
 
 - Before sending an activating key (Enter, Space, or `type`), confirm focus is
   on the intended control. Use `--expect` when you expect that press to match
