@@ -193,7 +193,7 @@ def check_runnable(target: Target) -> None:
             )
             raise UsageError(
                 f"remote mode needs {' and '.join(missing)}: which machine, and what it runs",
-                hint=sets if instance else f"{sets}; or --mode desktop for this machine",
+                hint=sets,
             )
     elif target.reader == "orca" and target.mode not in ORCA_MODES:
         raise UsageError(

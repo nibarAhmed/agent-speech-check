@@ -20,16 +20,16 @@ https://github.com/nibarAhmed/agent-speech-check/releases/latest:
 ## Mode
 
 `asc start` uses the configured mode (`asc config list` shows it; remote unless
-set). If it can't do the task, pick the mode this table suggests and pass
-`--mode`. Ask the user first only for Windows desktop mode, which presses keys on
-their real desktop, and shared mode. Change the `mode` setting only when the user
-asks.
+set). Never switch modes on your own, even when the configured one isn't set
+up yet: set it up (remote: the steps under Rules). Only if the configured mode
+can't do the task, stop and ask the user to switch to the mode this table
+suggests:
 
 | Need | Mode |
 |---|---|
 | Press keys on another machine, like a VM, over ssh | `remote` with `os windows` (NVDA, the user starts and connects it; `launch` is refused) or `os linux` (Orca) |
 | Hear the user's own screen reader while you act some other way (browser tools, tests, the user) | `watch` (never sends keys) |
-| Press keys yourself on Windows, and no NVDA runs on this machine | `desktop` (ask first; needs `asc get-nvda` once) |
+| Press keys yourself, and no NVDA runs on this machine | `desktop` (needs `asc get-nvda` once) |
 | Press keys yourself on Linux | `desktop` (its own Orca on a hidden display) |
 | Press keys in the user's real session | `shared`, only when the user explicitly asks in this conversation; only then add `--i-understand` |
 
@@ -49,12 +49,12 @@ On Linux only desktop, watch and remote mode exist.
   panic key from `asc status` before you send any.
 - If the user names their own portable NVDA, set it for desktop mode
   (`asc config set nvda_dir DIR --mode desktop`); then `asc get-nvda` isn't needed.
-- Use remote mode when it is already configured or when the user asks to test on
-  another machine. Run `asc status --all` first: if an instance already lists the
+- Remote mode: run `asc status --all` first: if an instance already lists the
   machine, use that one. A machine belongs to one instance, shared by every agent.
   Make a new instance only for a machine none lists; because it is its own named
   instance, setting it up does not touch the user's default settings, so you do not
-  need to ask before configuring it. Name it after the machine and pass
+  need to ask before configuring it. If you don't know which machine to use,
+  ask the user for its ssh destination. Name it after the machine and pass
   `--instance NAME` (or set `ASC_INSTANCE=NAME`) on every command, including
   `asc stop`:
   1. `asc config set ssh USER@HOST --mode remote --instance NAME` and

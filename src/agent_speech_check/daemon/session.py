@@ -156,7 +156,7 @@ def check_instance(target: Target, *, defaulted: bool = False) -> None:
             hint=(
                 "asc config set ssh USER@HOST --mode remote --instance NAME, the same for"
                 " os windows|linux, then asc start --instance NAME (asc status --all lists"
-                " instances); or asc start --mode desktop for this machine"
+                " instances)"
             ),
         )
 
