@@ -81,8 +81,11 @@ def test_each_mode_runs_in_its_kind_of_instance(mode: str) -> None:
     # A fresh install: remote mode, with neither ssh nor os.
     result = run_asc("start")
     assert result.returncode == 2, result.stderr
-    assert "remote mode runs only in a named instance, one per VM" in result.stderr
+    assert "remote is the default mode, and it runs only in a named instance" in result.stderr
     assert "then asc start --instance NAME" in result.stderr
+    result = run_asc("start", "--mode", "remote")
+    assert result.returncode == 2, result.stderr
+    assert "error: remote mode runs only in a named instance, one per VM" in result.stderr
 
 
 def test_remote_mode_needs_a_machine_that_answers(

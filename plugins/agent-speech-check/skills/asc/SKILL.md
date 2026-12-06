@@ -20,16 +20,16 @@ https://github.com/nibarAhmed/agent-speech-check/releases/latest:
 ## Mode
 
 `asc start` uses the configured mode (`asc config list` shows it; remote unless
-set). Pass `--mode` only when the user asks for a mode, or on Linux with nothing
-configured, where `--mode desktop` runs asc's own Orca on a hidden display. If
-the configured mode can't do the task, stop and ask the user to switch to the
-mode this table suggests:
+set). If it can't do the task, pick the mode this table suggests and pass
+`--mode`. Ask the user first only for Windows desktop mode, which presses keys on
+their real desktop, and shared mode. Change the `mode` setting only when the user
+asks.
 
 | Need | Mode |
 |---|---|
 | Press keys on another machine, like a VM, over ssh | `remote` with `os windows` (NVDA, the user starts and connects it; `launch` is refused) or `os linux` (Orca) |
 | Hear the user's own screen reader while you act some other way (browser tools, tests, the user) | `watch` (never sends keys) |
-| Press keys yourself, and no NVDA runs on this machine | `desktop` (needs `asc get-nvda` once) |
+| Press keys yourself on Windows, and no NVDA runs on this machine | `desktop` (ask first; needs `asc get-nvda` once) |
 | Press keys yourself on Linux | `desktop` (its own Orca on a hidden display) |
 | Press keys in the user's real session | `shared`, only when the user explicitly asks in this conversation; only then add `--i-understand` |
 

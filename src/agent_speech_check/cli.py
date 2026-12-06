@@ -451,6 +451,9 @@ def cmd_start(args: argparse.Namespace) -> int:
     target = target.with_settings(settings).with_consent(args.i_understand)
     if target.launches_nvda and not launcher.running():
         _offer_update(target.nvda_dir)
+    session.check_instance(
+        target, defaulted=args.mode is None and config.value("mode")[1] == "default"
+    )
     folder = mode_dir(target.mode)
     try:
         status = session.start(target, folder)

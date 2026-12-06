@@ -138,8 +138,9 @@ def _spawn(target: Target, folder: Path) -> subprocess.Popen[bytes]:
         return spawn.detached(spawn.asc_command("_daemon", target.to_json()), err, folder)
 
 
-def check_instance(target: Target) -> None:
-    """Refuse a mode this kind of instance doesn't run."""
+def check_instance(target: Target, *, defaulted: bool = False) -> None:
+    """Refuse a mode this kind of instance doesn't run. `defaulted`: nobody chose
+    the mode, so the error says where it came from."""
     named = paths.instance() is not None
     if target.own_reader and named:
         raise UsageError(
@@ -149,7 +150,9 @@ def check_instance(target: Target) -> None:
         )
     if target.named_only and not named:
         raise UsageError(
-            "remote mode runs only in a named instance, one per VM",
+            "remote is the default mode, and it runs only in a named instance, one per VM"
+            if defaulted
+            else "remote mode runs only in a named instance, one per VM",
             hint=(
                 "asc config set ssh USER@HOST --mode remote --instance NAME, the same for"
                 " os windows|linux, then asc start --instance NAME (asc status --all lists"
