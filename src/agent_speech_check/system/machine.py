@@ -117,23 +117,27 @@ def hold(identity: str, owner: str, destination: str) -> tuple[locks.Lock, Path]
         lock = locks.take(folder / f"{name}.lock")
     except OSError as error:
         raise FileUnusable.from_os(folder, error) from None
-    # Read under the lock, so no instance can claim it in between. A refused daemon exits,
-    # which lets the lock go.
-    other = _owner(owner_file)
-    if other not in ("", owner) and paths.instance_root(other).is_dir():
-        raise MachineTaken(
-            f"{destination} is instance {other}'s machine", hint=f"use --instance {other}"
-        )
-    if lock is None:
-        raise OperationalError(
-            f"{destination} is in use by another instance", hint="wait until it stops"
-        )
-    paths.write_atomic(owner_file, owner)
-    # An instance has one machine, so one it moved away from is free again.
-    for path in folder.glob("*.owner"):
-        if path != owner_file and _owner(path) == owner:
-            with contextlib.suppress(OSError):
-                path.unlink()
+    try:
+        # Read under the lock, so no instance can claim it in between.
+        other = _owner(owner_file)
+        if other not in ("", owner) and paths.instance_root(other).is_dir():
+            raise MachineTaken(  # noqa: TRY301 - release the lock before propagating
+                f"{destination} is instance {other}'s machine", hint=f"use --instance {other}"
+            )
+        if lock is None:
+            raise OperationalError(  # noqa: TRY301 - release the lock before propagating
+                f"{destination} is in use by another instance", hint="wait until it stops"
+            )
+        paths.write_atomic(owner_file, owner)
+        # An instance has one machine, so one it moved away from is free again.
+        for path in folder.glob("*.owner"):
+            if path != owner_file and _owner(path) == owner:
+                with contextlib.suppress(OSError):
+                    path.unlink()
+    except BaseException:
+        if lock is not None:
+            locks.release(lock)
+        raise
     return lock, folder / name
 
 

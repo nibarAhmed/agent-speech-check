@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from agent_speech_check.errors import MachineTaken, OperationalError
-from agent_speech_check.system import locks, machine, paths, winapi
+from agent_speech_check.system import locks, machine, paths
 
 _KEY = "debug1: Server host key: ssh-ed25519 SHA256:"
 _USER = "debug1: Authenticating to {}:22 as '{}'"
@@ -83,25 +83,23 @@ def test_a_machine_belongs_to_one_instance(tmp_path: Path, monkeypatch: pytest.M
         assert not isinstance(busy.value, MachineTaken)
         assert busy.value.hint == "wait until it stops"
     finally:
-        release(first)
+        locks.release(first)
     assert machine.held_by("ui-arrows")
     assert not machine.held_by("chatui")
     # Once ui-arrows is gone and stopped, another instance takes the machine over, and its
     # NVDA key.
     lock, again = machine.hold(vm, "chatui", "asc@vm")
-    release(lock)
+    locks.release(lock)
     assert again == vm_folder
     # An instance holds one machine: moved to another, it leaves this one free.
     lock, elsewhere = machine.hold(other, "chatui", "asc@other")
-    release(lock)
+    locks.release(lock)
     assert elsewhere != vm_folder
     (paths.instance_root("ui-arrows")).mkdir()
     lock, _ = machine.hold(vm, "ui-arrows", "asc@vm")
-    release(lock)
-
-
-def release(lock: locks.Lock) -> None:
-    if isinstance(lock, int):
-        winapi.close_handle(lock)
-    else:
-        lock.close()
+    locks.release(lock)
+    # Refusing another instance while the owner is stopped must release the lock it took.
+    with pytest.raises(MachineTaken, match=r"vm\.local is instance ui-arrows's machine"):
+        machine.hold(vm, "chatui", "vm.local")
+    lock, _ = machine.hold(vm, "ui-arrows", "asc@vm")
+    locks.release(lock)

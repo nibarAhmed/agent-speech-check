@@ -1,4 +1,4 @@
-"""Locks held until this process exits, so a crash can't leave one behind."""
+"""Locks held until released or this process exits, so a crash can't leave one behind."""
 
 from __future__ import annotations
 
@@ -27,3 +27,11 @@ def take(path: Path) -> Lock | None:
             lock.close()
             return None
         return lock
+
+
+def release(lock: Lock) -> None:
+    """Release a lock returned by `take`."""
+    if isinstance(lock, int):
+        winapi.close_handle(lock)
+    else:
+        lock.close()
