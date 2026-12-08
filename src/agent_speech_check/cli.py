@@ -727,9 +727,13 @@ def cmd_config(args: argparse.Namespace) -> int:
 
 
 def _has_terminal() -> bool:
-    if not sys.stdin.isatty():
+    stdin = sys.stdin
+    if stdin is None:
         return False
-    return sys.platform != "win32" or winapi.is_console(sys.stdin.fileno())
+    try:
+        return stdin.isatty() and (sys.platform != "win32" or winapi.is_console(stdin.fileno()))
+    except (OSError, ValueError):
+        return False
 
 
 def cmd_setup(args: argparse.Namespace) -> int:
