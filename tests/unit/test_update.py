@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
+import shlex
 import subprocess
 import sys
+import uuid
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -12,8 +16,12 @@ import pytest
 from scripts.build_linux import write_tarball
 
 from agent_speech_check.errors import OperationalError
+from agent_speech_check.system.wait import poll_until
 from agent_speech_check.update import updater
 from agent_speech_check.update.updater import Release
+
+if sys.platform == "win32":
+    import winreg
 
 SHA = "0a466295ef00dab24316d85ee735ef25a692f9682066802244a4d0d31e1ed10e"
 URL = "https://github.com/nibarAhmed/agent-speech-check/releases/download/v0.5.0/agent-speech-check-0.5.0.msi"
@@ -273,3 +281,77 @@ def test_skill_updated_for_installed_release(
     assert updater.skill_updated()
     assert not updater.skill_updated()
     assert seen.read_text(encoding="utf-8").strip() == updater.SKILL_SHA256
+
+
+_UPDATE_SCRIPT = """\
+import os
+import pathlib
+import time
+
+tmp = pathlib.Path("child.tmp")
+tmp.write_text(f"{os.getpid()} {os.getppid()}", encoding="utf-8")
+os.replace(tmp, "child.pid")
+deadline = time.monotonic() + 30
+while not pathlib.Path("stop").exists() and time.monotonic() < deadline:
+    time.sleep(0.02)
+"""
+
+
+@pytest.fixture
+def installed_asc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    if sys.platform == "win32":
+        key_path = rf"Software\asc-test-{uuid.uuid4().hex}"
+        try:
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key_path) as key:
+                winreg.SetValueEx(
+                    key, "InstallLocation", 0, winreg.REG_SZ, str(Path(sys.executable).parent)
+                )
+            monkeypatch.setattr(updater, "UNINSTALL_KEY", key_path)
+            yield
+        finally:
+            with contextlib.suppress(FileNotFoundError):
+                winreg.DeleteKey(winreg.HKEY_CURRENT_USER, key_path)
+    else:
+        exe = installed(tmp_path / "install" / "agent-speech-check", "0.8.5")
+        exe.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} "$@"\n', encoding="utf-8")
+        exe.chmod(0o755)
+        monkeypatch.setattr(sys, "executable", str(exe))
+        yield
+
+
+def _wait_pid(pid: int) -> None:
+    with contextlib.suppress(psutil.NoSuchProcess, psutil.AccessDenied):
+        proc = psutil.Process(pid)
+        try:
+            proc.wait(10)
+        except psutil.TimeoutExpired:
+            proc.kill()
+            proc.wait(5)
+
+
+@pytest.mark.usefixtures("state_home", "installed_asc")
+def test_start_if_due_suppresses_unwritable_checking_marker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("CI", raising=False)
+    folder = updater.folder()
+    folder.mkdir(parents=True)
+    # Making checking.json a directory causes mark() -> write_atomic() to raise FileUnusable.
+    updater.checking().mkdir()
+    (folder / "_update").write_text(_UPDATE_SCRIPT, encoding="utf-8")
+    child_pid = folder / "child.pid"
+    try:
+        updater.start_if_due()
+        assert updater.stamp().exists()
+        assert updater.checking().is_dir()
+        assert poll_until(child_pid.exists, 10, 0.02)
+    finally:
+        (folder / "stop").touch()
+        if (folder / "update.log").exists() and poll_until(child_pid.exists, 10, 0.02):
+            pid, ppid = map(int, child_pid.read_text(encoding="utf-8").split())
+            _wait_pid(pid)
+            with contextlib.suppress(psutil.NoSuchProcess, psutil.AccessDenied):
+                parent = psutil.Process(ppid)
+                if ppid != os.getpid() and parent.ppid() == os.getpid():
+                    _wait_pid(ppid)
