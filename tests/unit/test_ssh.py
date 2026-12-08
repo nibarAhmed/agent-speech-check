@@ -1,4 +1,7 @@
 import asyncio
+import os
+import shlex
+import sys
 from pathlib import Path
 
 import pytest
@@ -71,3 +74,46 @@ def test_no_ssh_on_this_machine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     assert isinstance(tunnel.failure, OperationalError)
     assert "cannot run ssh" in tunnel.failure.message
     assert tunnel.state() == {"up": False, "error": tunnel.failure.message}
+
+
+@pytest.mark.linux
+@pytest.mark.parametrize(("orig", "expected"), [(None, "<unset>"), ("/custom/lib", "/custom/lib")])
+def test_frozen_linux_cleans_ssh_ld_library_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, orig: str | None, expected: str
+) -> None:
+    out = tmp_path / "env.txt"
+    fake_ssh = tmp_path / "ssh"
+    fake_ssh.write_text(
+        "#!/bin/sh\n"
+        f'printf "%s|%s" "${{LD_LIBRARY_PATH-<unset>}}" "${{LD_LIBRARY_PATH_ORIG-<unset>}}"'
+        f" > {shlex.quote(str(out))}\n",
+        encoding="utf-8",
+    )
+    fake_ssh.chmod(0o755)
+
+    monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ.get('PATH', '')}")
+    monkeypatch.setenv("LD_LIBRARY_PATH", "/asc/_internal")
+    if orig is None:
+        monkeypatch.delenv("LD_LIBRARY_PATH_ORIG", raising=False)
+    else:
+        monkeypatch.setenv("LD_LIBRARY_PATH_ORIG", orig)
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+
+    seen: dict[str, str] = {}
+    out.unlink(missing_ok=True)
+    ssh.run("me@vm", "true")
+    seen["run"] = out.read_text(encoding="utf-8")
+
+    async def run_async() -> None:
+        out.unlink(missing_ok=True)
+        await ssh.run_fresh("me@vm", "true")
+        seen["run_fresh"] = out.read_text(encoding="utf-8")
+
+        out.unlink(missing_ok=True)
+        await ssh.Tunnel("me@vm", 6837, 50123).run()
+        seen["tunnel"] = out.read_text(encoding="utf-8")
+
+    asyncio.run(run_async())
+
+    want = f"{expected}|<unset>"
+    assert seen == {"run": want, "run_fresh": want, "tunnel": want}
