@@ -16,7 +16,7 @@ from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
 from agent_speech_check.errors import AscError, OperationalError, PortInUse, SshMissing
-from agent_speech_check.system import paths, winapi
+from agent_speech_check.system import paths, spawn, winapi
 
 log = logging.getLogger(__name__)
 
@@ -92,6 +92,7 @@ def run(destination: str, remote: str, data: bytes = b"") -> tuple[int, bytes, s
             input=data,
             capture_output=True,
             check=False,
+            env=spawn.clean_env(),
             timeout=RUN_TIMEOUT_S,
         )
     except OSError as error:
@@ -118,6 +119,7 @@ async def run_fresh(destination: str, remote: str) -> tuple[int, bytes, list[str
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
+            env=spawn.clean_env(),
             **_dies_with_asc(),
         )
     except OSError as error:
@@ -216,6 +218,7 @@ class Tunnel:
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.PIPE,
+                env=spawn.clean_env(),
                 **_dies_with_asc(),
             )
         except OSError as error:
