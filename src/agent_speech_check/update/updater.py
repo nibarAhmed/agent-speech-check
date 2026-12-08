@@ -287,12 +287,12 @@ def installed_images(exe: Path) -> list[Path]:
 
 def start_if_due() -> None:
     """After `asc stop`: check for an update in the background, if one is due."""
-    exe = installed_exe()
-    if exe is None:
-        return
-    checked = stamp()
     # An update check never fails asc stop.
-    with contextlib.suppress(OSError):
+    with contextlib.suppress(OSError, AscError):
+        exe = installed_exe()
+        if exe is None:
+            return
+        checked = stamp()
         if _running() or not due(checked, time.time()) or not enabled():
             return
         checked.parent.mkdir(parents=True, exist_ok=True)
