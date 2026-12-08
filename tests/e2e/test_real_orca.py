@@ -26,8 +26,10 @@ pytestmark = [
 ]
 
 # The system Python runs it: it has GTK's bindings, the venv's has not.
-FORM = """import subprocess
+FORM = """import os
+import subprocess
 import gi
+assert "ORCA_TEST_RPC_SECRET" not in os.environ
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk
 win = Gtk.Window(title="asc e2e form")
@@ -91,6 +93,10 @@ def test_orca_reads_a_form(
         launched = run_asc("launch", f"/usr/bin/python3 {form}", "--title", "asc e2e form")
         assert launched.returncode == 0, launched.stderr
         assert "Name" in launched.stdout
+        for proc in psutil.process_iter(["name"]):
+            if proc.info["name"] in STARTED - {"orca"}:
+                with contextlib.suppress(psutil.NoSuchProcess, psutil.AccessDenied):
+                    assert "ORCA_TEST_RPC_SECRET" not in proc.environ(), proc.info
         # Orca+T, the time: an Orca modifier command, which needs Insert held.
         clock = run_asc("press", "Orca+T", "--expect", r"\d+:\d\d")
         assert clock.returncode == 0, clock.stdout + clock.stderr
