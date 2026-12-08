@@ -60,7 +60,8 @@ def mutex_name(path: Path) -> str:
 def take_mutex(name: str) -> int | None:
     """Create the named mutex. None if another process already holds one by that name.
 
-    The handle is never closed on purpose: Windows releases it when the process exits.
+    Close the handle with `close_handle` to release it early; otherwise Windows releases it
+    when the process exits.
     """
     handle = _kernel32.CreateMutexW(None, False, name)
     if not handle:
