@@ -15,7 +15,7 @@ asc press Shift+Tab --expect "expected accessible name"
 asc stop
 ```
 
-`asc get-nvda` downloads a portable copy of NVDA for Windows desktop mode (only needed once; on Linux, `asc start --mode desktop` launches Orca on a hidden display instead). Each `asc press` prints what the screen reader said, and `--expect` fails the command if the output does not match. `asc speech --since 0` shows everything said so far. Without `--mode`, `asc start` uses remote mode, which runs in a named instance; run `asc setup` to choose another default.
+`asc get-nvda` downloads a portable copy of NVDA for Windows desktop mode (only needed once; on Linux, `asc start --mode desktop` launches Orca on a hidden display instead). Each `asc press` prints what the screen reader said, and `--expect` fails the command if the output does not match. `asc speech --since 0` shows everything said so far. Without `--mode`, `asc start` uses remote mode, which runs only in a named instance (`asc setup --instance NAME`); run `asc setup` to set a local default such as `desktop` or `watch`.
 
 ## Requirements
 
@@ -70,6 +70,8 @@ codex plugin add agent-speech-check@agent-speech-check
 ```
 
 To update, run `claude plugin update agent-speech-check@agent-speech-check`, or in Codex `codex plugin marketplace upgrade`, then `codex plugin add` again.
+
+Other agents can read [`SKILL.md`](https://github.com/nibarAhmed/agent-speech-check/blob/main/plugins/agent-speech-check/skills/asc/SKILL.md) directly or rely on `asc --help`.
 
 ## Development
 

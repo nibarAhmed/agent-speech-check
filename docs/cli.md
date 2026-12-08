@@ -209,8 +209,8 @@ asc start --mode remote --instance vm1
 - Remote mode only runs in a named [instance](#instances) (one per machine), so
   forgetting `--instance` can never accidentally drive another agent's VM.
   Remote is the default mode, but `asc start` without `--instance` exits 2,
-  with a hint that names the commands to set up an instance, or
-  `--mode desktop` to use this machine.
+  with a hint naming the commands to configure and start a named instance
+  (and `asc status --all` to list existing ones).
 - A machine belongs to one instance: the last one that ran on it, as long as
   that instance exists. In any other instance, `asc start` exits 3 and names
   the machine's instance to use instead. If the refused instance never ran on
