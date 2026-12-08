@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import socket
 import ssl
@@ -37,7 +38,7 @@ from agent_speech_check.errors import (
     OperationalError,
 )
 from agent_speech_check.inputs.keys import parse_hotkey
-from agent_speech_check.system import processes
+from agent_speech_check.system import locks, processes, winapi
 from agent_speech_check.update import updater
 
 
@@ -392,3 +393,72 @@ def test_commands_refuse_while_an_update_installs() -> None:
             process.kill()
             process.wait()
     assert run_asc("status").returncode == NotRunning.exit_code
+
+
+@contextlib.contextmanager
+def _slow_stop_daemon(env: Env, *, hang: bool) -> Iterator[state.State]:
+    """A daemon-shaped process that holds daemon.lock, removes state.json on IPC
+    stop, then either exits after 0.5 s or hangs until terminated."""
+    folder = env.folder("watch")
+    lock_path = env.home() / "daemon.lock"
+    after = "sys.stdin.read()" if hang else "time.sleep(0.5)"
+    reply = json.dumps({"v": IPC_VERSION, "ok": True, "result": {}}).encode() + b"\n"
+    script = (
+        "import os, socket, sys, time\n"
+        "from pathlib import Path\n"
+        "from agent_speech_check.daemon import state\n"
+        "from agent_speech_check.system import locks\n"
+        "folder = Path(sys.argv[1])\n"
+        "folder.mkdir(parents=True, exist_ok=True)\n"
+        "lock = locks.take(Path(sys.argv[2]))\n"
+        "assert lock is not None\n"
+        "server = socket.create_server(('127.0.0.1', 0))\n"
+        "port = server.getsockname()[1]\n"
+        "state.State(os.getpid(), port, 't', time.time()).write(folder)\n"
+        "conn, _ = server.accept()\n"
+        "conn.recv(65536)\n"
+        f"conn.sendall({reply!r})\n"
+        "conn.close()\n"
+        "server.close()\n"
+        "state.remove(folder)\n"
+        f"{after}\n"
+    )
+    proc = subprocess.Popen(  # noqa: S603 - our own interpreter and script
+        [sys.executable, "-c", script, str(folder), str(lock_path)],
+        stdin=subprocess.PIPE,
+    )
+    current: state.State | None = None
+    try:
+        assert wait_until(lambda: state.exists(folder) or proc.poll() is not None)
+        assert state.exists(folder), f"helper exited early with code {proc.returncode}"
+        current = state.read(folder)
+        yield current
+    finally:
+        if proc.stdin is not None:
+            with contextlib.suppress(OSError):
+                proc.stdin.close()
+        if proc.poll() is None:
+            with contextlib.suppress(OSError):
+                proc.kill()
+        proc.wait(timeout=15)
+        if current is not None:
+            created = processes.created_at(current.pid)
+            if created is not None and created <= current.started:
+                processes.terminate(current.pid, 10)
+
+
+@pytest.mark.parametrize(("hang", "timeout_s"), [(False, session.STOP_TIMEOUT_S), (True, 0.5)])
+def test_stop_waits_until_daemon_exits_and_releases_lock(
+    env: Env, hang: bool, timeout_s: float
+) -> None:
+    with _slow_stop_daemon(env, hang=hang) as current:
+        session.stop(env.folder("watch"), timeout_s=timeout_s)
+        assert not state.exists(env.folder("watch"))
+        created = processes.created_at(current.pid)
+        assert created is None or created > current.started
+        lock = locks.take(env.home() / "daemon.lock")
+        assert lock is not None
+        if isinstance(lock, int):
+            winapi.close_handle(lock)
+        else:
+            lock.close()

@@ -81,8 +81,7 @@ def test_stop_all_stops_every_daemon(
         assert result.stdout == (
             "stopped: old-target\nstopped: watch\nstopped: instances/vm1/watch\n"
         )
-        # Run from source it has no asc.exe to wait for, so it may return a moment early.
-        assert wait_until(lambda: [processes.image_path(pid) for pid in pids] == [None, None])
+        assert [processes.image_path(pid) for pid in pids] == [None, None]
         assert list(env.root.glob("agent-speech-check/**/state.json")) == []
     finally:
         if vm1_daemon.poll() is None:

@@ -491,16 +491,16 @@ class Daemon:
             relay_server.close()
         if ipc_server is not None:
             ipc_server.close()
-        if self.started:
-            state.remove(self.folder)
         if self.panic is not None:
             self.panic.stop()
         if tunnel is not None:
             tunnel.cancel()
-            # Last, so a crash it raises skips no cleanup. wait() lets our own cancel through.
+            # wait() lets our own cancel through; result() stays below so state.json goes on crash.
             await asyncio.wait([tunnel])
-            if not tunnel.cancelled():
-                tunnel.result()
+        if self.started:
+            state.remove(self.folder)
+        if tunnel is not None and not tunnel.cancelled():
+            tunnel.result()
         log.info("stopped")
 
     async def _claim(self) -> bool:

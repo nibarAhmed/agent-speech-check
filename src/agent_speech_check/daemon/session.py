@@ -96,15 +96,25 @@ def running_status(root: Path) -> tuple[dict[str, Any] | None, str | None]:
     return None, None
 
 
-def _end(folder: Path) -> None:
+def _daemon_alive(current: state.State) -> bool:
+    try:
+        created = processes.created_at(current.pid)
+    except OSError:
+        # Conservative on access error so stop falls through to _end and reports DaemonUnstoppable.
+        return True
+    return created is not None and created <= current.started
+
+
+def _end(folder: Path, current: state.State | None = None) -> None:
     """End a daemon that can't be asked to stop. Its NVDA goes with it (a
     kill-on-close job)."""
-    try:
-        current = state.read(folder)
-    except (NotRunning, DaemonUnreachable):
-        # A file this asc can't read names no process to end: only the file goes.
-        state.remove(folder)
-        return
+    if current is None:
+        try:
+            current = state.read(folder)
+        except (NotRunning, DaemonUnreachable):
+            # A file this asc can't read names no process to end: only the file goes.
+            state.remove(folder)
+            return
     try:
         created = processes.created_at(current.pid)
         # A pid is reused only after its process is gone, so a process made after
@@ -297,15 +307,22 @@ def _wait_started(process: subprocess.Popen[bytes], folder: Path) -> None:
 
 def stop(folder: Path, *, timeout_s: float = STOP_TIMEOUT_S) -> None:
     try:
+        current = state.read(folder)
+    except DaemonUnreachable:
+        _end(folder)
+        return
+    try:
         ipc.call(folder, ipc.Request("stop", ipc.NoArgs()), STATUS_TIMEOUT_S)
     except NotRunning:
         raise
     except DaemonUnreachable:
-        _end(folder)
+        _end(folder, current)
         return
-    if not poll_until(lambda: not state.exists(folder), timeout_s, POLL_S):
+    if not poll_until(
+        lambda: not state.exists(folder) and not _daemon_alive(current), timeout_s, POLL_S
+    ):
         # It said yes but is still there: end it.
-        _end(folder)
+        _end(folder, current)
 
 
 def stop_all(
@@ -318,9 +335,8 @@ def stop_all(
     yielding the folder of each one stopped.
 
     Tries them all before raising for any it couldn't end. Then waits for the
-    other processes running `images`: a stopped daemon still runs for a moment
-    after its state file goes. It never
-    ends them, as they may be a person's own asc commands.
+    other processes running `images`. It never ends them, as they may be a
+    person's own asc commands.
     """
     stuck: list[int] = []
     for folder in (folder for root in roots for folder in state.folders(root)):
