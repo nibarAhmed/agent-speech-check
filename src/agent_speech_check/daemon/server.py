@@ -119,6 +119,16 @@ def _setup_logging(folder: Path) -> None:
     root.setLevel(logging.INFO)
 
 
+def _log_loop_exception(_loop: asyncio.AbstractEventLoop, context: dict[str, Any]) -> None:
+    """Asyncio's default handler logs repr(future) and other context values, which
+    can hold exception messages or callback arguments. Log only the traceback."""
+    error = context.get("exception")
+    if isinstance(error, BaseException):
+        log.error("unhandled exception in event loop", exc_info=error)
+    else:
+        log.error("unhandled error in event loop")
+
+
 def take_panic_key(key: Hotkey, on_press: Callable[[], None]) -> winapi.GlobalHotkey:
     """asc never sends keys into this Windows session without a way for the user to
     stop it at once: the panic hotkey releases held keys and stops asc."""
@@ -543,6 +553,7 @@ def _on_break(loop: asyncio.AbstractEventLoop, daemon: Daemon) -> None:
 
 async def _main(daemon: Daemon) -> None:
     loop = asyncio.get_running_loop()
+    loop.set_exception_handler(_log_loop_exception)
     if sys.platform == "win32":
         signal.signal(signal.SIGBREAK, lambda *_: _on_break(loop, daemon))
     else:
