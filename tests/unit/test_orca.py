@@ -1,7 +1,10 @@
+from __future__ import annotations
+
 import asyncio
 import io
 import os
 import re
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -297,3 +300,39 @@ def test_a_child_that_never_prints_its_first_line_fails_setup() -> None:
     finally:
         os.close(read)
         os.close(write)
+
+
+def test_desktop_environment_excludes_orca_secret(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ORCA_TEST_RPC_SECRET", "inherited-secret")
+    session = helper.Session.__new__(helper.Session)
+    session.folder = tmp_path
+    session.env = dict(os.environ)
+
+    session._environment()
+
+    assert "ORCA_TEST_RPC_SECRET" not in session.env
+
+
+# A real dbus-daemon covers the wire protocol in tests/e2e/test_real_orca.py.
+@pytest.mark.linux
+def test_dbus_unix_skips_foreign_bus_times_out_and_falls_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if sys.platform == "win32":
+        pytest.skip("Linux only")
+    speech = str(tmp_path / "speech")
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as silent:
+        silent.bind(str(tmp_path / "bus"))
+        silent.listen(1)
+        env = {"XDG_RUNTIME_DIR": str(tmp_path)}
+        assert helper._dbus_unix_addresses(env) == [os.fsencode(tmp_path / "bus")]
+        with pytest.raises(helper.Failed, match="Orca did not answer on D-Bus"):
+            helper._dbus_call_unix(env, helper._SET_LOG_TARGET, ("secret", speech), timeout=0.2)
+        monkeypatch.setattr(os, "geteuid", lambda: os.getuid() + 1)
+        assert helper._dbus_unix_addresses(env) == []
+
+    for address in ("tcp:host=127.0.0.1,port=1", f"unix:path={tmp_path / 'gone'};tcp:port=1"):
+        env = {"DBUS_SESSION_BUS_ADDRESS": address}
+        assert helper._dbus_call_unix(env, helper._SET_LOG_TARGET, ("secret", speech)) is None

@@ -32,11 +32,14 @@ import select
 import shlex
 import shutil
 import signal
+import socket
+import struct
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+import urllib.parse
 from collections.abc import Mapping
 from pathlib import Path
 from typing import IO, Any
@@ -49,6 +52,43 @@ STARTED_TIMEOUT_S = 10.0
 SERVICE = "org.gnome.Orca1.Service"
 XDOTOOL_TIMEOUT_S = 10.0
 MAX_RECORDS = 10_000
+_DBUS_METHOD_CALL = 1
+_DBUS_METHOD_RETURN = 2
+_DBUS_ERROR = 3
+_DBUS_FIELD_PATH = 1
+_DBUS_FIELD_INTERFACE = 2
+_DBUS_FIELD_MEMBER = 3
+_DBUS_FIELD_REPLY_SERIAL = 5
+_DBUS_FIELD_DESTINATION = 6
+_DBUS_FIELD_SIGNATURE = 8
+_DBUS_HEADER_LEN = 16
+_DBUS_MAX_SASL_LINE = 4096
+_DBUS_MAX_FIELDS = 1_000_000
+_DBUS_MAX_BODY = 16_000_000
+_DBUS_FIXED_TYPES: dict[str, int] = {
+    "y": 1,
+    "n": 2,
+    "q": 2,
+    "b": 4,
+    "i": 4,
+    "u": 4,
+    "h": 4,
+    "x": 8,
+    "t": 8,
+    "d": 8,
+}
+_DBUS_HELLO_TARGET = (
+    "org.freedesktop.DBus",
+    "/org/freedesktop/DBus",
+    "org.freedesktop.DBus",
+    "Hello",
+)
+_SET_LOG_TARGET = (
+    SERVICE,
+    "/org/gnome/Orca1/Service/SpeechPresenter",
+    "org.gnome.Orca1.SpeechPresenter",
+    "SetLogFileForTesting",
+)
 
 
 def orca_version(text: str) -> tuple[int, int] | None:
@@ -215,11 +255,11 @@ class Session:
     def start(self, args: list[str], **kwargs: Any) -> subprocess.Popen[bytes]:
         """Its own session, so teardown ends its whole group, and SIGKILL if this ends."""
         kwargs.setdefault("stdout", subprocess.DEVNULL)
+        kwargs.setdefault("env", self.env)
         process = subprocess.Popen(
             args,
             stdin=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
-            env=self.env,
             start_new_session=True,
             preexec_fn=self._die_with_parent,  # noqa: PLW1509 - nothing but prctl runs there
             **kwargs,
@@ -244,11 +284,11 @@ class Session:
             raise Failed("busy", "this user already runs Orca, and Orca runs once per user")
         secret = secrets.token_hex(16)
         # First, so the AT-SPI bus that dbus-daemon starts gets the private folders too.
-        self._environment(secret)
+        self._environment()
         self._display()
         self._bus()
         self.start(["openbox"])
-        self.orca = self.start(["orca"])
+        self.orca = self.start(["orca"], env={**self.env, "ORCA_TEST_RPC_SECRET": secret})
         self._wait_orca()
         if not self._record(secret):
             raise Failed("setup", "Orca refused to record its speech")
@@ -344,7 +384,7 @@ class Session:
             raise Failed("setup", "dbus-daemon did not start")
         self.env["DBUS_SESSION_BUS_ADDRESS"] = address
 
-    def _environment(self, secret: str) -> None:
+    def _environment(self) -> None:
         home = self.folder / "home"
         runtime = self.folder / "run"
         home.mkdir()
@@ -362,8 +402,8 @@ class Session:
             GDK_BACKEND="x11",
             ACCESSIBILITY_ENABLED="1",
             GNOME_ACCESSIBILITY="1",
-            ORCA_TEST_RPC_SECRET=secret,
         )
+        self.env.pop("ORCA_TEST_RPC_SECRET", None)
         self.env.pop("WAYLAND_DISPLAY", None)
         self.env.setdefault("LANG", "C.UTF-8")
 
@@ -432,9 +472,11 @@ class Session:
 
     def _set_log(self, secret: str, path: str) -> bool:
         """An empty path stops the recording."""
-        presenter = "/org/gnome/Orca1/Service/SpeechPresenter"
-        method = "org.gnome.Orca1.SpeechPresenter.SetLogFileForTesting"
-        return self._gdbus(presenter, method, secret, path) is not None
+        result = _dbus_call_unix(self.env, _SET_LOG_TARGET, (secret, path))
+        if result is not None:
+            return result
+        _, obj_path, iface, member = _SET_LOG_TARGET
+        return self._gdbus(obj_path, f"{iface}.{member}", secret, path) is not None
 
     def _forward(self, records: Records) -> None:
         for line in iter(records.take, None):
@@ -519,6 +561,235 @@ class Session:
                 with contextlib.suppress(ChildProcessError):
                     os.waitpid(pid, 0)
         shutil.rmtree(self.folder, ignore_errors=True)
+
+
+def _dbus_unix_addresses(env: Mapping[str, str]) -> list[bytes]:
+    raw = env.get("DBUS_SESSION_BUS_ADDRESS", "")
+    if not raw:
+        runtime = env.get("XDG_RUNTIME_DIR", "")
+        if runtime:
+            bus = Path(runtime) / "bus"
+            if bus.is_socket() and bus.stat().st_uid == os.geteuid():
+                return [os.fsencode(bus)]
+        return []
+    addresses: list[bytes] = []
+    for entry in raw.split(";"):
+        transport, sep, rest = entry.partition(":")
+        if not sep or transport != "unix":
+            continue
+        params: dict[str, str] = {}
+        for item in rest.split(","):
+            key, eq, value = item.partition("=")
+            if eq:
+                params[key] = value
+        if params.get("path"):
+            addresses.append(urllib.parse.unquote_to_bytes(params["path"]))
+        elif params.get("abstract"):
+            addresses.append(b"\x00" + urllib.parse.unquote_to_bytes(params["abstract"]))
+        elif urllib.parse.unquote(params.get("runtime", "")) == "yes":
+            runtime = env.get("XDG_RUNTIME_DIR", "")
+            if runtime:
+                addresses.append(os.fsencode(Path(runtime) / "bus"))
+    return addresses
+
+
+def _dbus_marshal_field(code: int, sig: str, value: str) -> bytes:
+    prefix = bytes([code, len(sig)]) + sig.encode("ascii") + b"\x00"
+    if sig == "g":
+        raw = value.encode("ascii")
+        return prefix + bytes([len(raw)]) + raw + b"\x00"
+    raw = value.encode("utf-8")
+    return prefix + struct.pack("<I", len(raw)) + raw + b"\x00"
+
+
+def _dbus_marshal_call(
+    serial: int, target: tuple[str, str, str, str], args: tuple[str, ...] = ()
+) -> bytes:
+    dest, path, iface, member = target
+    entries = [
+        (_DBUS_FIELD_PATH, "o", path),
+        (_DBUS_FIELD_DESTINATION, "s", dest),
+        (_DBUS_FIELD_INTERFACE, "s", iface),
+        (_DBUS_FIELD_MEMBER, "s", member),
+    ]
+    if args:
+        entries.append((_DBUS_FIELD_SIGNATURE, "g", "s" * len(args)))
+    fields = bytearray()
+    for code, sig, value in entries:
+        fields.extend(b"\x00" * ((-len(fields)) % 8))
+        fields.extend(_dbus_marshal_field(code, sig, value))
+    body = bytearray()
+    for arg in args:
+        body.extend(b"\x00" * ((-len(body)) % 4))
+        raw = arg.encode("utf-8")
+        body.extend(struct.pack("<I", len(raw)) + raw + b"\x00")
+    header_pad = b"\x00" * ((-len(fields)) % 8)
+    fixed = struct.pack(
+        "<BBBBIII", ord("l"), _DBUS_METHOD_CALL, 0, 1, len(body), serial, len(fields)
+    )
+    return fixed + bytes(fields) + header_pad + bytes(body)
+
+
+def _dbus_reply_serial(endian: str, fields: bytes) -> int | None:
+    pos = 0
+    while pos < len(fields):
+        pos = (pos + 7) & ~7
+        if pos + 2 > len(fields):
+            break
+        code = fields[pos]
+        sig_len = fields[pos + 1]
+        pos += 2
+        if pos + sig_len + 1 > len(fields):
+            break
+        sig = fields[pos : pos + sig_len].decode("ascii", errors="replace")
+        pos += sig_len + 1
+        if sig in ("s", "o"):
+            pos = (pos + 3) & ~3
+            if pos + 4 > len(fields):
+                break
+            (length,) = struct.unpack_from(endian + "I", fields, pos)
+            pos += 4 + length + 1
+        elif sig == "g":
+            if pos >= len(fields):
+                break
+            pos += 1 + fields[pos] + 1
+        elif sig in _DBUS_FIXED_TYPES:
+            size = _DBUS_FIXED_TYPES[sig]
+            pos = (pos + size - 1) & ~(size - 1)
+            if pos + size > len(fields):
+                break
+            if code == _DBUS_FIELD_REPLY_SERIAL and sig == "u":
+                (serial,) = struct.unpack_from(endian + "I", fields, pos)
+                return int(serial)
+            pos += size
+        else:
+            break
+    return None
+
+
+def _dbus_timeout(deadline: float) -> float:
+    left = deadline - time.monotonic()
+    if left <= 0:
+        raise Failed("setup", "Orca did not answer on D-Bus")
+    return left
+
+
+def _is_socket_timeout(error: OSError) -> bool:
+    # Python 3.9's socket.timeout is an OSError, not TimeoutError.
+    return isinstance(error, TimeoutError) or type(error).__name__ == "timeout"
+
+
+def _dbus_read_chunk(sock: socket.socket, buf: bytearray, deadline: float) -> bool:
+    sock.settimeout(_dbus_timeout(deadline))
+    chunk = sock.recv(4096)
+    if not chunk:
+        return False
+    buf.extend(chunk)
+    return True
+
+
+def _dbus_recv_line(sock: socket.socket, buf: bytearray, deadline: float) -> bytes | None:
+    while b"\r\n" not in buf:
+        if len(buf) > _DBUS_MAX_SASL_LINE or not _dbus_read_chunk(sock, buf, deadline):
+            return None
+    end = buf.index(b"\r\n")
+    line = bytes(buf[:end])
+    del buf[: end + 2]
+    return line
+
+
+def _dbus_recv_exact(
+    sock: socket.socket, buf: bytearray, count: int, deadline: float
+) -> bytes | None:
+    while len(buf) < count:
+        if not _dbus_read_chunk(sock, buf, deadline):
+            return None
+    out = bytes(buf[:count])
+    del buf[:count]
+    return out
+
+
+def _dbus_recv_message(
+    sock: socket.socket, buf: bytearray, deadline: float
+) -> tuple[int, int | None] | None:
+    header = _dbus_recv_exact(sock, buf, _DBUS_HEADER_LEN, deadline)
+    if header is None or header[0] not in (ord("l"), ord("B")):
+        return None
+    endian = "<" if header[0] == ord("l") else ">"
+    _, msg_type, _, _, body_len, _, fields_len = struct.unpack(endian + "BBBBIII", header)
+    if fields_len > _DBUS_MAX_FIELDS or body_len > _DBUS_MAX_BODY:
+        return None
+    fields = _dbus_recv_exact(sock, buf, fields_len, deadline)
+    pad = (-fields_len) % 8
+    if (
+        fields is None
+        or (pad and _dbus_recv_exact(sock, buf, pad, deadline) is None)
+        or (body_len and _dbus_recv_exact(sock, buf, body_len, deadline) is None)
+    ):
+        return None
+    return msg_type, _dbus_reply_serial(endian, fields)
+
+
+def _dbus_wait_reply(sock: socket.socket, buf: bytearray, serial: int, deadline: float) -> bool:
+    while True:
+        message = _dbus_recv_message(sock, buf, deadline)
+        if message is None:
+            return False
+        msg_type, reply_serial = message
+        if reply_serial != serial:
+            continue
+        if msg_type == _DBUS_METHOD_RETURN:
+            return True
+        if msg_type == _DBUS_ERROR:
+            return False
+
+
+def _dbus_call_unix(
+    env: Mapping[str, str],
+    target: tuple[str, str, str, str],
+    args: tuple[str, ...] = (),
+    *,
+    timeout: float = 30.0,
+) -> bool | None:
+    addresses = _dbus_unix_addresses(env)
+    if not addresses:
+        return None
+    deadline = time.monotonic() + timeout
+    sock: socket.socket | None = None
+    for address in addresses:
+        left = _dbus_timeout(deadline)
+        candidate = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            candidate.settimeout(left)
+            candidate.connect(address)
+            sock = candidate
+            break
+        except OSError as error:
+            candidate.close()
+            if _is_socket_timeout(error):
+                raise Failed("setup", "Orca did not answer on D-Bus") from None
+    if sock is None:
+        return None
+    with sock:
+        try:
+            uid_hex = str(os.geteuid()).encode("ascii").hex()
+            sock.settimeout(_dbus_timeout(deadline))
+            sock.sendall(b"\x00AUTH EXTERNAL " + uid_hex.encode("ascii") + b"\r\n")
+            buf = bytearray()
+            auth = _dbus_recv_line(sock, buf, deadline)
+            if auth is None or not auth.startswith(b"OK "):
+                return False
+            sock.settimeout(_dbus_timeout(deadline))
+            sock.sendall(b"BEGIN\r\n" + _dbus_marshal_call(1, _DBUS_HELLO_TARGET))
+            if not _dbus_wait_reply(sock, buf, 1, deadline):
+                return False
+            sock.settimeout(_dbus_timeout(deadline))
+            sock.sendall(_dbus_marshal_call(2, target, args))
+            return _dbus_wait_reply(sock, buf, 2, deadline)
+        except OSError as error:
+            if _is_socket_timeout(error):
+                raise Failed("setup", "Orca did not answer on D-Bus") from None
+            return False
 
 
 def _new_enough(version_text: str) -> str:
