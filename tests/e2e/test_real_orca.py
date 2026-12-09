@@ -19,6 +19,8 @@ import psutil
 import pytest
 from tests.integration.conftest import asc_command, run_asc, wait_until
 
+from agent_speech_check.orca import helper
+
 pytestmark = [
     pytest.mark.e2e,
     pytest.mark.linux,
@@ -420,3 +422,58 @@ def test_keys_reads_orcas_own_help(
     )
     laptop = run_asc("keys", *mode, "--layout", "laptop", "title", "bar")
     assert laptop.stdout.splitlines() == ["Orca+Slash  Present the title bar"], laptop.stderr
+
+
+BUS_CONFIG = """<busconfig>
+<type>session</type><listen>unix:tmpdir=/tmp</listen><auth>EXTERNAL</auth>
+<policy context="default">
+<allow send_destination="*"/><allow receive_sender="*"/><allow own="*"/>
+</policy>
+</busconfig>"""
+BUS_FEATURES = (
+    "org.freedesktop.DBus",
+    "/org/freedesktop/DBus",
+    "org.freedesktop.DBus.Properties",
+    "Get",
+)
+
+
+@contextlib.contextmanager
+def bus_at(tmp_path: Path, address: str) -> Iterator[str]:
+    """A real dbus-daemon with no service files, so Orca's name is unknown on it."""
+    config = tmp_path / "bus.conf"
+    config.write_text(BUS_CONFIG)
+    command = ["dbus-daemon", "--nofork", "--print-address", f"--config-file={config}"]
+    daemon = psutil.Popen([*command, f"--address={address}"], stdout=subprocess.PIPE)
+    try:
+        assert daemon.stdout is not None
+        printed = daemon.stdout.readline().decode().strip()
+        assert printed, "dbus-daemon did not start"
+        yield printed
+    finally:
+        daemon.terminate()
+        daemon.wait(10)
+
+
+def test_helper_speaks_dbus_on_each_unix_address(tmp_path: Path) -> None:
+    def answers(env: dict[str, str]) -> bool | None:
+        return helper._dbus_call_unix(env, BUS_FEATURES, ("org.freedesktop.DBus", "Features"))
+
+    spaced = tmp_path / "dbus dir"
+    spaced.mkdir()
+    with bus_at(tmp_path, f"unix:path={spaced}/bus".replace(" ", "%20")) as printed:
+        env = {"DBUS_SESSION_BUS_ADDRESS": f"tcp:host=127.0.0.1,port=1;{printed}"}
+        assert answers(env) is True
+        session = helper.Session.__new__(helper.Session)
+        session.env = env
+        assert session._set_log("secret", str(tmp_path / "speech")) is False
+
+    name = f"asc-e2e-{os.getpid()}%2Cabstract"
+    with bus_at(tmp_path, f"unix:abstract={name}") as printed:
+        assert "abstract=" in printed
+        assert answers({"DBUS_SESSION_BUS_ADDRESS": printed}) is True
+
+    with bus_at(tmp_path, f"unix:path={tmp_path}/bus"):
+        runtime = {"XDG_RUNTIME_DIR": str(tmp_path)}
+        assert answers({**runtime, "DBUS_SESSION_BUS_ADDRESS": "unix:runtime=yes"}) is True
+        assert answers(runtime) is True
