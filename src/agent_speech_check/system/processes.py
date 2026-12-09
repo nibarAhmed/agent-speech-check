@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import sys
 from pathlib import Path
 
 import psutil
@@ -45,7 +46,10 @@ def created_at(pid: int) -> float | None:
     """When a running process started, in Unix seconds. None if it's gone.
     Raises if it runs but won't say (access denied): that is not the same as gone."""
     try:
-        return psutil.Process(pid).create_time()
+        process = psutil.Process(pid)
+        if sys.platform != "win32" and process.status() == psutil.STATUS_ZOMBIE:
+            return None
+        return process.create_time()
     except psutil.NoSuchProcess:
         return None
     except psutil.AccessDenied as error:
