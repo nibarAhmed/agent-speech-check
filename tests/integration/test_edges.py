@@ -398,10 +398,15 @@ def test_commands_refuse_while_an_update_installs() -> None:
 @contextlib.contextmanager
 def _slow_stop_daemon(env: Env, *, hang: bool) -> Iterator[state.State]:
     """A daemon-shaped process that holds daemon.lock, removes state.json on IPC
-    stop, then either exits after 0.5 s or hangs until terminated."""
+    stop, then either exits after 0.5 s or hangs until terminated while a new
+    start's state.json takes its place."""
     folder = env.folder("watch")
     lock_path = env.home() / "daemon.lock"
-    after = "sys.stdin.read()" if hang else "time.sleep(0.5)"
+    after = (
+        "state.State(os.getpid(), 1, 'new', time.time()).write(folder)\nsys.stdin.read()"
+        if hang
+        else "time.sleep(0.5)"
+    )
     reply = json.dumps({"v": IPC_VERSION, "ok": True, "result": {}}).encode() + b"\n"
     script = (
         "import os, socket, sys, time\n"
@@ -453,6 +458,9 @@ def test_stop_waits_until_daemon_exits_and_releases_lock(
 ) -> None:
     with _slow_stop_daemon(env, hang=hang) as current:
         session.stop(env.folder("watch"), timeout_s=timeout_s)
+        if hang:
+            assert state.read(env.folder("watch")) != current
+            state.remove(env.folder("watch"))
         assert not state.exists(env.folder("watch"))
         created = processes.created_at(current.pid)
         assert created is None or created > current.started

@@ -105,6 +105,13 @@ def _daemon_alive(current: state.State) -> bool:
     return created is not None and created <= current.started
 
 
+def _still_names(folder: Path, current: state.State) -> bool:
+    try:
+        return state.read(folder) == current
+    except (NotRunning, DaemonUnreachable, OSError):
+        return False
+
+
 def _end(folder: Path, current: state.State | None = None) -> None:
     """End a daemon that can't be asked to stop. Its NVDA goes with it (a
     kill-on-close job)."""
@@ -124,7 +131,9 @@ def _end(folder: Path, current: state.State | None = None) -> None:
     except OSError:
         # It may still run, so the file stays: forgetting it would orphan it.
         raise DaemonUnstoppable([current.pid]) from None
-    state.remove(folder)
+    # A new start may have written its own file once the old daemon let go of the lock.
+    if _still_names(folder, current):
+        state.remove(folder)
 
 
 def log_tail(folder: Path) -> str:
