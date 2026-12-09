@@ -1,5 +1,7 @@
 """`asc setup` and `asc config`, run in this process with their own state folder."""
 
+import contextlib
+import io
 import os
 import shutil
 import sys
@@ -252,18 +254,35 @@ def test_setup_not_saved(root: Path) -> None:
     assert not (root / "config.toml").exists()
 
 
-@pytest.mark.parametrize("null_stdin", [False, True])
+@pytest.mark.parametrize("stdin_kind", ["default", "devnull", "none", "closed", "no_fd_tty"])
 def test_setup_needs_a_terminal(
     root: Path,
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
-    null_stdin: bool,
+    stdin_kind: str,
 ) -> None:
-    # pytest's stdin is not a terminal, as an agent's is not. Nor is the null device,
-    # though Windows' NUL is a character device, so isatty takes it for one.
-    with Path(os.devnull).open(encoding="utf-8") as devnull:
-        if null_stdin:
-            monkeypatch.setattr(sys, "stdin", devnull)
+    # pytest's stdin is not a terminal, as an agent's is not. Nor is the null device
+    # (Windows' NUL is a character device, so isatty takes it for one), nor a missing,
+    # closed, or fd-less stream.
+    with contextlib.ExitStack() as stack:
+        if stdin_kind == "devnull":
+            monkeypatch.setattr(
+                sys, "stdin", stack.enter_context(Path(os.devnull).open(encoding="utf-8"))
+            )
+        elif stdin_kind == "none":
+            monkeypatch.setattr(sys, "stdin", None)
+        elif stdin_kind == "closed":
+            closed = io.StringIO()
+            closed.close()
+            monkeypatch.setattr(sys, "stdin", closed)
+        elif stdin_kind == "no_fd_tty":
+
+            class _NoFdTty(io.StringIO):
+                def isatty(self) -> bool:
+                    return True
+
+            monkeypatch.setattr(sys, "platform", "win32")
+            monkeypatch.setattr(sys, "stdin", _NoFdTty())
         assert main(["setup"]) == 2
     assert "asc setup asks questions, so it needs a terminal" in capsys.readouterr().err
     assert not root.exists()
