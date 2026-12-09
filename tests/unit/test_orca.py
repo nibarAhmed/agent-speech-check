@@ -539,7 +539,7 @@ def _session_with_env(env: dict[str, str]) -> helper.Session:
 
 
 @pytest.mark.linux
-def test_dbus_unix_set_log_addresses(tmp_path: Path) -> None:
+def test_dbus_unix_set_log_addresses(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     if sys.platform == "win32":
         pytest.skip("Linux only")
     expected_auth = f"AUTH EXTERNAL {str(os.geteuid()).encode('ascii').hex()}".encode("ascii")
@@ -595,7 +595,10 @@ def test_dbus_unix_set_log_addresses(tmp_path: Path) -> None:
     with _FakeDbusServer(os.fsencode(runtime_fallback / "bus")) as server:
         session = _session_with_env({"XDG_RUNTIME_DIR": str(runtime_fallback), "PATH": empty_path})
         assert session._set_log("top-secret", speech_fifo) is True
-    assert len(server.calls) == 2
+        assert len(server.calls) == 2
+        # Another user's bus there is skipped, as GLib does.
+        monkeypatch.setattr(os, "geteuid", lambda: os.getuid() + 1)
+        assert helper._dbus_unix_addresses({"XDG_RUNTIME_DIR": str(runtime_fallback)}) == []
 
 
 @pytest.mark.linux
@@ -626,12 +629,13 @@ def test_dbus_unix_error_timeout_and_non_unix_fallback(tmp_path: Path) -> None:
             timeout=0.2,
         )
 
-    # Non-unix address returns None so _set_log can fall back to gdbus
-    assert (
-        helper._dbus_call_unix(
-            {"DBUS_SESSION_BUS_ADDRESS": "tcp:host=127.0.0.1,port=1"},
-            helper._SET_LOG_TARGET,
-            ("secret", speech_fifo),
+    # No unix address, or none that connects, returns None so _set_log can fall back to gdbus
+    for addr in ("tcp:host=127.0.0.1,port=1", f"unix:path={tmp_path / 'gone'};tcp:port=1"):
+        assert (
+            helper._dbus_call_unix(
+                {"DBUS_SESSION_BUS_ADDRESS": addr},
+                helper._SET_LOG_TARGET,
+                ("secret", speech_fifo),
+            )
+            is None
         )
-        is None
-    )

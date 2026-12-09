@@ -569,7 +569,7 @@ def _dbus_unix_addresses(env: Mapping[str, str]) -> list[bytes]:
         runtime = env.get("XDG_RUNTIME_DIR", "")
         if runtime:
             bus = Path(runtime) / "bus"
-            if bus.is_socket():
+            if bus.is_socket() and bus.stat().st_uid == os.geteuid():
                 return [os.fsencode(bus)]
         return []
     addresses: list[bytes] = []
@@ -769,7 +769,7 @@ def _dbus_call_unix(
             if _is_socket_timeout(error):
                 raise Failed("setup", "Orca did not answer on D-Bus") from None
     if sock is None:
-        return False
+        return None
     with sock:
         try:
             uid_hex = str(os.geteuid()).encode("ascii").hex()
