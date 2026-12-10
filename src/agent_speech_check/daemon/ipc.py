@@ -42,6 +42,8 @@ log = logging.getLogger(__name__)
 
 MAX_REQUEST = 64 * 1024
 MAX_RESPONSE = 64 * 1024 * 1024
+# Below this a timeout is almost surely seconds typed as ms.
+MIN_TIMEOUT_MS = 100
 MAX_TIMEOUT_MS = 600_000
 SETTLE_MS = (50, 10_000)
 DEFAULT_SETTLE_MS = 400
@@ -70,7 +72,10 @@ class NoArgs:
 
 
 def _timeout(f: Fields) -> int:
-    return f.number("timeout_ms", low=1, high=MAX_TIMEOUT_MS)
+    try:
+        return f.number("timeout_ms", low=MIN_TIMEOUT_MS, high=MAX_TIMEOUT_MS)
+    except UsageError as e:
+        raise UsageError(e.message, hint="timeouts are in ms: 5000 is 5 s") from None
 
 
 def _settle(f: Fields) -> int:

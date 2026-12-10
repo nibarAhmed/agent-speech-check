@@ -85,7 +85,19 @@ class Keyboard:
         # Keys pressed since NVDA last joined. A release written just before a
         # drop may never arrive, so all of them are released on the next join.
         self._pressed: set[Key] = set()
+        self._join = asyncio.Event()
         link.on_join = self.joined
+
+    async def connected(self, timeout_s: float) -> None:
+        """Wait up to `timeout_s` for the reader: NVDA may join after asc start returns."""
+        deadline = time.monotonic() + timeout_s
+        while not self.link.connected:
+            # Orca never comes back, so this raises at once for a lost Orca.
+            self.link.check(len(self.link.losses), drop_fails=False)
+            try:
+                await asyncio.wait_for(self._join.wait(), deadline - time.monotonic())
+            except TimeoutError:
+                raise self.link.not_connected(int(timeout_s * 1000), self.link.last_error) from None
 
     async def press(
         self,
@@ -114,11 +126,10 @@ class Keyboard:
                     "or --mode remote --instance NAME"
                 )
             raise OperationalError("asc is in watch mode, which never sends keys", hint=hint)
-        if not self.link.connected:
-            raise self.link.not_connected
         deadline = time.monotonic() + timeout_s
+        await self.connected(timeout_s)
         try:
-            await asyncio.wait_for(self._lock.acquire(), timeout_s)
+            await asyncio.wait_for(self._lock.acquire(), deadline - time.monotonic())
         except TimeoutError:
             raise OperationalError(
                 f"another asc command kept the keyboard for the whole {int(timeout_s * 1000)} ms"
@@ -171,6 +182,8 @@ class Keyboard:
         """NVDA joined: release every key a lost connection may have left down."""
         self._release(sorted(self._pressed, key=lambda k: k.vk))
         self._pressed.clear()
+        self._join.set()
+        self._join = asyncio.Event()
 
     def release_all(self) -> None:
         """Release anything that may still be held, and press nothing after. Used at shutdown."""

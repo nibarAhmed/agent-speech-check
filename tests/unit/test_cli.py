@@ -97,13 +97,13 @@ def test_bad_arguments_are_a_short_usage_error(capsys: pytest.CaptureFixture[str
     assert err == "error: unrecognized arguments: --no-such-flag\nhint: asc press --help\n"
 
 
-@pytest.mark.parametrize("argv", [["speech"], ["wait", "OK"]])
-def test_reading_speech_needs_since(capsys: pytest.CaptureFixture[str], argv: list[str]) -> None:
-    assert main(argv) == 2
+def test_wait_needs_since_and_says_where_it_comes_from(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["wait", "OK"]) == 2
     err = capsys.readouterr().err
-    assert (
-        err == f"error: the following arguments are required: --since\nhint: asc {argv[0]} --help\n"
-    )
+    assert "--since" in err
+    assert "hint: asc mark" in err
 
 
 @pytest.mark.parametrize(

@@ -109,6 +109,8 @@ machine's.
   on the intended control. Use `--expect` when you expect that press to match
   (for example, `asc press Tab --expect "(?i)send"` or asserting an action's
   result): `--expect` waits up to `--timeout` (default 5 s) before failing.
+  Wait for speech with `--expect` or `asc wait`, never a sleep. Timeouts are in
+  ms.
 - When stepping through controls with `Tab` or arrow keys to find one, call
   `asc press Tab` without `--expect` (it returns after `settle_ms`) and inspect
   its output rather than discarding it or burning 5 s per miss. If a search
