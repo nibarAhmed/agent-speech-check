@@ -379,8 +379,8 @@ built-in default.
 | Setting | Default | Flag |
 |---|---|---|
 | `settle_ms` | 400 (50 to 10000) | `press`, `type --settle` |
-| `timeout_ms` | 5000 (at most 600000) | `wait`, `press`, `type --timeout` |
-| `launch_timeout_ms` | 30000 (at most 600000) | `launch --timeout` |
+| `timeout_ms` | 5000 (100 to 600000) | `wait`, `press`, `type --timeout` |
+| `launch_timeout_ms` | 30000 (100 to 600000) | `launch --timeout` |
 | `keys_layout` | desktop | `keys --layout` (desktop or laptop) |
 
 ### Mode settings
@@ -506,7 +506,7 @@ speech: 12 lines kept, latest 12
 ### `asc speech`
 
 ```
-asc speech --since N
+asc speech [--since N]
 ```
 
 Prints what the screen reader said after line `N`, one numbered line per
@@ -519,7 +519,7 @@ utterance, and mode changes:
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--since N` | (required) | lines after line `N` (`0` for everything still kept) |
+| `--since N` | 0 | lines after line `N` (`0` for everything still kept) |
 
 Prints `(nothing said after N)` when there is no new speech. The in-memory log
 keeps up to 10,000 lines, and a single reply returns up to about 32 MB of
@@ -540,7 +540,7 @@ can't match the same line.
 | Argument or option | Default | Meaning |
 |---|---|---|
 | `REGEX` | (required) | Python syntax, searched anywhere in the line; use `(?i)` to ignore case |
-| `--timeout MS` | `timeout_ms`, 5000 | how long to wait, at most 600000 |
+| `--timeout MS` | `timeout_ms`, 5000 | how long to wait, 100 to 600000 |
 | `--since N` | (required) | look at lines after line `N`: this step's mark, or old speech can match |
 
 - On timeout it exits 1 and prints what the screen reader did say, numbered like
@@ -613,6 +613,9 @@ could not hold them all.
   them, with Num Lock off. Look commands up with [`asc keys`](#asc-keys).
 - Every gesture is checked before the first is sent. An unknown key exits 2
   with suggestions.
+- If the screen reader has not connected yet (NVDA can join after `asc start`
+  returns), `press`, `type` and `launch` wait for it within their `--timeout`,
+  then exit 3 if it never comes.
 - Concurrent `press` or `type` commands never interleave. A second command
   waits up to its own `--timeout` for the keyboard lock, failing with exit 3 if
   it times out.
@@ -710,7 +713,7 @@ the app on that machine and use `asc wait`.
 |---|---|---|
 | `CMD` | (required) | the command to start |
 | `--title REGEX` | anything | wait until the screen reader says this |
-| `--timeout MS` | `launch_timeout_ms`, 30000 | how long to wait, at most 600000 |
+| `--timeout MS` | `launch_timeout_ms`, 30000 | how long to wait, 100 to 600000 |
 
 - Local commands run in your current working directory. A command that can't
   start exits 3, and the screen reader disconnecting meanwhile is handled as in

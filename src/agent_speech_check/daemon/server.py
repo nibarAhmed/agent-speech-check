@@ -354,8 +354,10 @@ class Daemon:
                 "remote mode can't start apps on Windows: NVDA runs on another machine",
                 hint="start the app there, then asc wait for its speech",
             )
-        if not self.link.connected:
-            raise self.link.not_connected
+        # One deadline for the connection, the title and the quiet after it, so the
+        # CLI's timeout (--timeout plus ipc.LAUNCH_START_MS) always covers them.
+        deadline = time.monotonic() + args.timeout_ms / 1000
+        await self.keyboard.connected(args.timeout_ms / 1000)
         start = self.speech.latest
         losses_before = len(self.link.losses)
         # Orca's windows can't be seen from here.
@@ -369,14 +371,12 @@ class Daemon:
             if self.target.keys and not mouse.nudge():
                 log.info("launch: Windows may keep the app behind")
             process = start_app(args.command, args.cwd)
-        # One deadline for the title and the quiet after it, so the CLI's
-        # timeout (--timeout plus ipc.LAUNCH_START_MS) always covers both.
-        deadline = time.monotonic() + args.timeout_ms / 1000
         title = args.regex
         if title is None:
             # No title given: wait for the first speech, then for quiet.
             title = re.compile(".")
-        found = await self._wait_match(title, start, args.timeout_ms, losses_before)
+        left_ms = max(0, int((deadline - time.monotonic()) * 1000))
+        found = await self._wait_match(title, start, left_ms, losses_before)
         if found is None:
             windows = None if before is None else new_windows(before)
             error = self._no_match(args.title or ".", args.timeout_ms, start, windows)

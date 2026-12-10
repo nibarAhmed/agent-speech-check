@@ -161,16 +161,22 @@ def _status_args(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def _since(
-    parser: argparse.ArgumentParser, text: str = "read lines spoken after line N (required)"
-) -> None:
-    parser.add_argument("--since", type=int, metavar="N", required=True, help=text)
+def _speech_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--since", type=int, default=0, metavar="N", help="read lines spoken after line N (0)"
+    )
 
 
 def _wait_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("regex", metavar="REGEX", help="Python regex to match against spoken lines")
     _timeout(parser)
-    _since(parser, "match lines spoken after line N; use asc mark first (required)")
+    # Checked in cmd_wait, not by argparse, so the error can say where N comes from.
+    parser.add_argument(
+        "--since",
+        type=int,
+        metavar="N",
+        help="match lines spoken after line N; use asc mark first (required)",
+    )
 
 
 def _press_args(parser: argparse.ArgumentParser) -> None:
@@ -585,6 +591,11 @@ _TIMINGS = {"settle": "settle_ms", "timeout": "timeout_ms"}
 
 
 def cmd_wait(args: argparse.Namespace) -> int:
+    if args.since is None:
+        raise UsageError(
+            "wait needs --since N, the line to match after",
+            hint="asc mark before acting prints N; --since 0 matches everything kept",
+        )
     _with_defaults(args, {"timeout": "timeout_ms"})
     raw = {"pattern": args.regex, "timeout_ms": args.timeout, "since": args.since}
     n, text = _call("wait", raw, args.timeout)["line"]
@@ -836,10 +847,10 @@ examples:
 Print what the screen reader said after line N, one numbered line per utterance,
 plus mode changes. Take N from asc mark, or from the last line you read.""",
         cmd_speech,
-        _since,
+        _speech_args,
         examples="""\
 examples:
-  asc speech --since 0       everything still kept
+  asc speech                 everything still kept
   asc speech --since 41      lines after 41""",
     ),
     "wait": Command(

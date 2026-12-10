@@ -156,15 +156,32 @@ def test_bad_input_sends_nothing(nvda: FakeNvda) -> None:
     settle = run_asc("press", "Tab", "--settle", "5")
     assert settle.returncode == 2
     assert "settle_ms: expected a whole number from 50 to 10000, got 5" in settle.stderr
+    seconds = run_asc("press", "Tab", "--timeout", "60")
+    assert seconds.returncode == 2
+    assert "timeout_ms: expected a whole number from 100 to 600000, got 60" in seconds.stderr
+    assert "hint: timeouts are in ms" in seconds.stderr
     assert not any(m["type"] == "key" for m in nvda.received)
 
 
 @pytest.mark.usefixtures("env")
 def test_press_without_nvda() -> None:
     assert run_asc("start", "--mode", "shared", "--i-understand").returncode == 0
-    result = run_asc("press", "Tab")
+    result = run_asc("press", "Tab", "--timeout", "300")
     assert result.returncode == 3
-    assert "NVDA is not connected" in result.stderr
+    assert "NVDA is not connected after waiting 300 ms" in result.stderr
+
+
+def test_a_press_started_before_nvda_joins_waits_for_it(env: Env) -> None:
+    assert run_asc("start", "--mode", "shared", "--i-understand").returncode == 0
+    pressing = start_asc("press", "Up", "--timeout", "8000")
+    env.wait_running("shared", "press")
+    nvda = env.fake("watch")
+    try:
+        out, err = pressing.communicate(timeout=30)
+    finally:
+        nvda.close()
+    assert pressing.returncode == 0, err
+    assert 'said: "pressed Up"' in out
 
 
 @pytest.mark.xdist_group("desktop")
