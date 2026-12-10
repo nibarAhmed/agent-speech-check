@@ -9,9 +9,10 @@
 ```shell
 asc get-nvda
 asc start --mode desktop
-asc launch "C:\path\to\your-app.exe"
-asc press Tab
-asc press Shift+Tab --expect "expected accessible name"
+asc launch "C:\path\to\your-app.exe"   # 1 said: "Sign in dialog"
+asc press Tab                          # 2 said: "Email edit"
+asc press Tab                          # 3 said: "Password edit"
+asc press Shift+Tab --expect "Email"   # 4 said: "Email edit"
 asc stop
 ```
 
