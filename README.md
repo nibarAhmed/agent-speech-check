@@ -18,6 +18,10 @@ asc stop
 
 `asc get-nvda` downloads a portable copy of NVDA for Windows desktop mode (only needed once; on Linux, `asc start --mode desktop` launches Orca on a hidden display instead). Each `asc press` prints what the screen reader said, and `--expect` fails the command if the output does not match. `asc speech --since 0` shows everything said so far. Without `--mode`, `asc start` uses remote mode, which runs only in a named instance (`asc setup --instance NAME`); run `asc setup` to set a local default such as `desktop` or `watch`.
 
+## How agents shaped `asc`
+
+A December 2026 review of six projects found 9,841 `asc` command matches in 3,279 shell calls. [Agent evaluations](https://github.com/nibarAhmed/agent-speech-check/blob/main/docs/agent-evaluations.md) show which accessibility problems agents found and how recurring mistakes shaped the CLI.
+
 ## Requirements
 
 - Windows 11, or Linux with Orca 51 or later (see [Install](#install)).
@@ -103,6 +107,7 @@ Speech can include passwords and private messages, and `asc` can press keys. [SE
 
 - [CLI reference](https://github.com/nibarAhmed/agent-speech-check/blob/main/docs/cli.md): commands, modes, configuration, exit codes, and failure behavior.
 - [Using `asc` in CI](https://github.com/nibarAhmed/agent-speech-check/blob/main/docs/ci.md): GitHub Actions setup, Windows and Linux examples, test structure, and runners.
+- [Agent evaluations](https://github.com/nibarAhmed/agent-speech-check/blob/main/docs/agent-evaluations.md) cover screen reader checks, CLI errors and fixes.
 - [NVDA Remote Access protocol](https://github.com/nibarAhmed/agent-speech-check/blob/main/docs/protocol.md): observed wire behavior, errors, security, and version compatibility.
 - [Findings](https://github.com/nibarAhmed/agent-speech-check/blob/main/docs/findings.md): how Windows' focus rules, NVDA versions, Orca and ssh behaved in experiments.
 
