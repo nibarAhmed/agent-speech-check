@@ -51,8 +51,12 @@ On Linux only desktop, watch and remote mode exist.
   (`asc config set nvda_dir DIR --mode desktop`); then `asc get-nvda` isn't needed.
 - Remote mode: run `asc status --all` first: if an instance already lists the
   machine, use that one. A machine belongs to one instance, shared by every agent.
-  Make a new instance only for a machine none lists; because it is its own named
-  instance, setting it up does not touch the user's default settings, so you do not
+  Before deploying, sending keys or stopping the instance, check active tasks
+  for other agents using that desktop. A running instance alone doesn't tell
+  you who's using it. Coordinate with the other agent if the desktop is busy.
+  If you can't tell whether it's free, ask the user before proceeding.
+- Create a remote instance only if `asc status --all` doesn't list the machine.
+  Configuring a named instance leaves the user's defaults alone, so you don't
   need to ask before configuring it. If you don't know which machine to use,
   ask the user for its ssh destination. Name it after the machine and pass
   `--instance NAME` (or set `ASC_INSTANCE=NAME`) on every command, including
@@ -62,9 +66,8 @@ On Linux only desktop, watch and remote mode exist.
   2. `asc start --instance NAME`. Because `ssh` runs non-interactively (no
      password prompts), if it fails with an SSH setup error, ask the user to run
      `ssh USER@HOST` once to confirm host trust and key login. If the machine is
-     another instance's, `asc start` names it: use that instance (and if it is in
-     use, another agent is on it: wait). For other errors, follow the printed hint
-     and retry.
+     another instance's, use the instance `asc start` names once the desktop
+     is free. For other errors, follow the printed hint and retry.
   3. With NVDA, tell the user what `asc status --instance NAME` prints so the
      remote NVDA can connect through the tunnel.
 
@@ -83,7 +86,7 @@ asc stop                          # when done
   previous command, or N from `(nothing said after N)`. Line numbers reset on
   each `asc start`.
 - If `asc start` says `asc` already runs, another session may own it: stop it
-  only if it's the wrong mode.
+  only if it's the wrong mode and no other session is using it.
 - If a press's speech appears only in the next command's output, raise
   `settle_ms`; if a slow app times out, raise `timeout_ms` or
   `launch_timeout_ms` (`asc config set`).

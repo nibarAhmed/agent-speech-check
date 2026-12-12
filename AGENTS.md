@@ -94,6 +94,20 @@ human's sign-off before breaking it.
   to connect: write its `config.toml` through `Env.config`, which sets `connect = false`. Only the
   e2e tests leave it on.
 
+## Agent evaluations
+
+When changing how agents use `asc`, read `docs/agent-evaluations.md`.
+Look for recurring mistakes in real agent sessions. Prefer fixing
+the CLI over teaching agents to work around it.
+
+When addressing an agent usability problem, reproduce it first,
+verify the improvement and record significant findings in
+`docs/agent-evaluations.md`.
+
+Consider a manual evaluation with a real agent. Give it a representative task
+without explaining the solution. Compare its behavior before and after the change,
+including whether it recovers from mistakes without assistance.
+
 ## Code
 
 - Layout: `cli.py`, `errors.py` and `validate.py` at the top, the rest in one folder per area. Put
