@@ -169,10 +169,11 @@ def parse_gesture(text: str) -> Gesture:
     for modifier in modifiers:
         if modifier not in MODIFIERS.values():
             meant = "+".join("NVDA" if k.name == "Insert" else k.name for k in keys)
+            suggest = modifier.name == "Insert" and MODIFIERS["nvda"] not in keys
             raise BadGesture(
                 text,
                 f"{modifier.name} is not a modifier (NVDA, Control, Shift, Alt, Windows)",
-                hint=f"did you mean {meant}?" if modifier.name == "Insert" else None,
+                hint=f"did you mean {meant}?" if suggest else None,
             )
     if len(set(keys)) != len(keys):
         raise BadGesture(text, "a key is repeated")

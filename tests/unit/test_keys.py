@@ -75,6 +75,9 @@ def test_insert_as_a_modifier_suggests_nvda() -> None:
     with pytest.raises(BadGesture, match="Insert is not a modifier") as exc:
         parse_gesture("insert+shift+t")
     assert exc.value.hint == "did you mean NVDA+Shift+T?"
+    with pytest.raises(BadGesture) as exc:
+        parse_gesture("insert+nvda+t")
+    assert exc.value.hint is None
 
 
 def test_gesture_order() -> None:

@@ -60,7 +60,7 @@ def test_detached_outlives_a_job_that_refuses_breakaway(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """An agent's shell can be such a job, closed when its turn ends."""
-    monkeypatch.setenv("ASC_TEST_VALUE", f"caf{chr(0xE9)}=1")
+    monkeypatch.setenv("ASC_TEST_VALUE", f"{chr(0xE9)}{chr(0x4E2D)}=1")
     survivor = tmp_path / "survivor.py"
     survivor.write_text(
         "import os, time\n"
