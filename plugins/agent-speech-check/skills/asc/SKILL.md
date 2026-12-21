@@ -52,8 +52,10 @@ On Linux only desktop, watch and remote mode exist.
 - Remote mode: run `asc status --all` first: if an instance already lists the
   machine, use that one. A machine belongs to one instance, shared by every agent.
   Before deploying, sending keys or stopping the instance, check active tasks
-  for other agents using that desktop. A running instance alone doesn't tell
-  you who's using it. Coordinate with the other agent if the desktop is busy.
+  for other agents using that desktop. `last keys:` in `asc status` says how long
+  ago any agent sent keys: a recent time that wasn't you means someone is using it,
+  though an old one doesn't prove it's free. Coordinate with the other agent if
+  the desktop is busy.
   If you can't tell whether it's free, ask the user before proceeding.
 - Create a remote instance only if `asc status --all` doesn't list the machine.
   Configuring a named instance leaves the user's defaults alone, so you don't

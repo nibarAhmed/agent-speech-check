@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import shutil
-import subprocess
 import sys
 import time
 from collections.abc import Iterator, Sequence
@@ -13,7 +12,7 @@ from typing import Any
 
 from agent_speech_check.config.targets import Target, check_runnable
 from agent_speech_check.daemon import ipc, state
-from agent_speech_check.daemon.server import LOG_FILE, START_ERROR_FILE
+from agent_speech_check.daemon.server import ERR_FILE, LOG_FILE, START_ERROR_FILE
 from agent_speech_check.errors import (
     AlreadyRunning,
     AscError,
@@ -34,7 +33,6 @@ START_TIMEOUT_S = 15.0
 # Past the daemon's own worst case: 10 s for NVDA, plus shutdown.
 STOP_TIMEOUT_S = 30.0
 POLL_S = 0.1
-ERR_FILE = "daemon.err"
 TAIL_LINES = 10
 STATUS_TIMEOUT_S = 5.0
 CONNECT_TIMEOUT_S = 60.0
@@ -55,7 +53,7 @@ def call(root: Path, request: ipc.Request, timeout_s: float) -> dict[str, Any]:
     raise NotRunning
 
 
-def _probe(folder: Path) -> tuple[bool, DaemonUnreachable | None]:
+def _probe(folder: Path) -> tuple[dict[str, Any] | None, DaemonUnreachable | None]:
     """Whether a daemon runs in the folder, and if it doesn't answer, why.
     A stale state file is removed on the way.
 
@@ -63,18 +61,17 @@ def _probe(folder: Path) -> tuple[bool, DaemonUnreachable | None]:
     doesn't reply) counts as running, so nothing forgets it: `stop` ends it.
     """
     if not state.exists(folder):
-        return False, None
+        return None, None
     try:
-        status(folder)
+        return status(folder), None
     except NotRunning:
-        return False, None
+        return None, None
     except DaemonUnreachable as error:
-        return True, error
-    return True, None
+        return None, error
 
 
 def is_running(folder: Path) -> bool:
-    return _probe(folder)[0]
+    return _probe(folder) != (None, None)
 
 
 def running_mode(root: Path) -> str | None:
@@ -145,7 +142,7 @@ def log_tail(folder: Path) -> str:
     return "\n".join(lines)
 
 
-def _spawn(target: Target, folder: Path) -> subprocess.Popen[bytes]:
+def _spawn(target: Target, folder: Path) -> spawn.Detached:
     # Shared mode keeps its relay files in watch mode's folder, so its own may not exist yet.
     try:
         folder.mkdir(parents=True, exist_ok=True)
@@ -225,12 +222,26 @@ def start(target: Target, folder: Path) -> dict[str, Any]:
                 f"asc is running but doesn't answer: {silent.message}",
                 hint="asc stop, then asc start",
             )
-        if running:
-            raise AlreadyRunning(other.name)
-    _wait_started(_spawn(target, folder), folder)
-    if target.launches_reader or target.tunnel:
-        return _wait_ready(target, folder)
-    return status(folder)
+        if running is not None:
+            raise AlreadyRunning(other.name, last_keys(running))
+    process = _spawn(target, folder)
+    _wait_started(process.pid, folder)
+    waits = target.launches_reader or target.tunnel
+    ready = _wait_ready(target, folder) if waits else status(folder)
+    return {**ready, "in_callers_job": process.in_callers_job}
+
+
+def last_keys(status: dict[str, Any]) -> str | None:
+    """How long ago the daemon last sent keys, for another agent to see the desktop is in
+    use. None if it never may, or is an older asc that doesn't say."""
+    if not status["keys"] or "keys_idle_s" not in status:
+        return None
+    idle: int | None = status["keys_idle_s"]
+    if idle is None:
+        return "none sent"
+    if idle < 60:  # noqa: PLR2004 - seconds in a minute
+        return f"{idle} s ago"
+    return f"{idle // 60} min ago"
 
 
 def _read_start_error(folder: Path) -> AscError | None:
@@ -291,27 +302,22 @@ def _stray(name: str, held: list[locks.Lock]) -> bool:
         return False
 
 
-def _start_failed(exit_code: int | None, folder: Path) -> OperationalError:
-    reason = (
-        f"not ready after {START_TIMEOUT_S:g} s"
-        if exit_code is None
-        else f"it exited with code {exit_code}"
-    )
+def _start_failed(reason: str, folder: Path) -> OperationalError:
     tail = log_tail(folder)
     extra = f"\nlast daemon log lines:\n{tail}" if tail else ""
     return OperationalError(f"the asc daemon did not start: {reason}{extra}")
 
 
-def _wait_started(process: subprocess.Popen[bytes], folder: Path) -> None:
-    if not poll_until(
-        lambda: process.poll() is not None or state.exists(folder), START_TIMEOUT_S, POLL_S
-    ):
-        raise _start_failed(None, folder)
-    code = process.poll()
-    if code is not None:
+def _wait_started(pid: int, folder: Path) -> None:
+    def gone() -> bool:
+        return processes.created_at(pid) is None
+
+    if not poll_until(lambda: gone() or state.exists(folder), START_TIMEOUT_S, POLL_S):
+        raise _start_failed(f"not ready after {START_TIMEOUT_S:g} s", folder)
+    if gone():
         if (error := _read_start_error(folder)) is not None:
             raise error
-        raise _start_failed(code, folder)
+        raise _start_failed("it exited", folder)
 
 
 def stop(folder: Path, *, timeout_s: float = STOP_TIMEOUT_S) -> None:

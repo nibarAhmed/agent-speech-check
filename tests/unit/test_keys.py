@@ -56,6 +56,25 @@ def test_unknown_key_suggests() -> None:
     assert exc.value.message == 'unknown key "Escap"'
     assert exc.value.hint is not None
     assert "Escape" in exc.value.hint
+    # PageUp and its alias pgup are both close, and are one key.
+    with pytest.raises(UnknownKey) as exc:
+        parse_key("Page_Up")
+    assert exc.value.hint is not None
+    assert exc.value.hint.count("PageUp") == 1
+
+
+def test_punctuation_keys_by_character() -> None:
+    names = [parse_gesture(f"Ctrl+{char}").key.name for char in ",./\\;'[]-=`"]
+    assert " ".join(names) == (
+        "Comma Period Slash Backslash Semicolon Apostrophe LeftBracket RightBracket"
+        " Minus Equals Grave"
+    )
+
+
+def test_insert_as_a_modifier_suggests_nvda() -> None:
+    with pytest.raises(BadGesture, match="Insert is not a modifier") as exc:
+        parse_gesture("insert+shift+t")
+    assert exc.value.hint == "did you mean NVDA+Shift+T?"
 
 
 def test_gesture_order() -> None:

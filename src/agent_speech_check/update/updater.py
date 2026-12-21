@@ -46,13 +46,14 @@ LATEST_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 DOWNLOAD_PREFIX = f"https://github.com/{REPO}/releases/download/"
 SKILL_URL = f"https://github.com/{REPO}#ai-agent-skill"
 # SHA-256 of plugins/agent-speech-check/skills/asc/SKILL.md (LF); test_plugin.py enforces it.
-SKILL_SHA256 = "c0117d7f1d7ed50ee3c13b4be5cf1ad243ed7616fe131672412a2fa29537d42a"
+SKILL_SHA256 = "27a06ee02ee65a9884e2bbec0076e400b9b7a3af015543020aa46013c3691277"
 # `uname -m` of the Linux machines a tarball is built for.
 LINUX_MACHINES = ("x86_64", "aarch64")
 # The tarball's one top folder, which holds versions/V and the `current` link.
 LINUX_TOP = "agent-speech-check"
 # The entry the MSI writes; its InstallLocation is the folder it installed.
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\agent-speech-check"
+UPDATE_LOG = "update.log"
 CHECK_EVERY_S = 24 * 60 * 60
 RETRY_S = 60 * 60
 LOOKUP_TIMEOUT_S = 15
@@ -297,8 +298,7 @@ def start_if_due() -> None:
             return
         checked.parent.mkdir(parents=True, exist_ok=True)
         checked.touch()
-        # Its log, and any crash, land in update.log.
-        with (folder() / "update.log").open("wb") as err:
+        with (folder() / UPDATE_LOG).open("wb") as err:
             mark(checking(), spawn.detached([str(exe), "_update"], err, folder()).pid)
 
 
@@ -307,6 +307,7 @@ def run() -> None:
     exe = installed_exe()
     if exe is None:
         return
+    spawn.log_errors_to(folder() / UPDATE_LOG)
     logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s", level=logging.INFO)
     watchdog = threading.Timer(GIVE_UP_S, os._exit, (1,))
     watchdog.daemon = True
@@ -387,7 +388,7 @@ def install(msi: Path) -> None:
     msiexec = Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "System32" / "msiexec.exe"
     log_file = folder() / "msiexec.log"
     command = [str(msiexec), "/i", str(msi), "/qn", "/norestart", "/l*", str(log_file)]
-    mark(marker(), spawn.detached(command, subprocess.DEVNULL).pid)
+    mark(marker(), spawn.detached(command, subprocess.DEVNULL, folder()).pid)
 
 
 def unpack(tarball: Path, exe: Path, version: str) -> None:

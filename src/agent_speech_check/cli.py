@@ -374,6 +374,8 @@ def _show_status(status: dict[str, Any]) -> None:
             print('NVDA not running there? Turn on its "Start NVDA after I sign in" setting')
     print(f"browse/focus: {status['browse_focus']}")
     print(f"speech: {status['lines']} lines kept, latest {status['latest']}")
+    if (last_keys := session.last_keys(status)) is not None:
+        print(f"last keys: {last_keys}")
     if status.get("panic_key"):
         print(f"panic key: {status['panic_key']} stops asc and releases keys")
     if status["last_error"]:
@@ -478,6 +480,12 @@ def cmd_start(args: argparse.Namespace) -> int:
     if status.get("restarted"):
         print("restarted Orca with asc's recording secret", flush=True)
     print(f"started: {target.mode}", flush=True)
+    if status["in_callers_job"]:
+        print(
+            "warning: Windows couldn't start asc outside this shell's job, so recording may"
+            " stop when the shell ends",
+            file=sys.stderr,
+        )
     if target.own_reader and target.reader == "nvda" and config.value("connect")[0]:
         status = _connect_own_reader(folder, status)
     _show_status(status)
@@ -547,7 +555,9 @@ def _instance_summary(root: Path) -> str:
         else:
             mode_text = mode
         conn = "connected" if current["connected"] else "not connected"
-        return f"{name}: {mode_text}, running, {current['reader']}: {conn}"
+        last_keys = session.last_keys(current)
+        keys = "" if last_keys is None else f", last keys: {last_keys}"
+        return f"{name}: {mode_text}, running, {current['reader']}: {conn}{keys}"
     if folder_mode is not None:
         return f"{name}: {folder_mode}, not answering"
     try:
@@ -882,7 +892,8 @@ as numbered lines, or (nothing said after N). Pass the last printed line number
 With --expect, asc waits up to --timeout for a match before exiting 1.
 Keys are names joined by +, as NVDA writes them. Look commands up with asc keys.
 Punctuation keys are Comma, Period, Slash, Backslash, Semicolon, Apostrophe,
-LeftBracket, RightBracket, Minus, Equals and Grave; numpad keys are Numpad0 to
+LeftBracket, RightBracket, Minus, Equals and Grave, or the character itself, as
+in Control+,; numpad keys are Numpad0 to
 Numpad9, NumpadPlus, NumpadMinus and so on.
 Watch mode refuses keys.""",
         cmd_press,

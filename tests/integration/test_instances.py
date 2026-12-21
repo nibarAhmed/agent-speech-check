@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from tests import fake_nvda as f
 from tests.integration.conftest import (
@@ -59,8 +61,11 @@ def test_instances_run_side_by_side(env: Env, monkeypatch: pytest.MonkeyPatch) -
         # status --all lists running and stopped instances side by side.
         all_status = run_asc("status", "--all")
         assert all_status.returncode == 0, all_status.stderr
-        assert all_status.stdout.splitlines() == [
-            "default: shared, running, nvda: connected",
+        default, *others = all_status.stdout.splitlines()
+        assert re.fullmatch(
+            r"default: shared, running, nvda: connected, last keys: [0-9]+ s ago", default
+        )
+        assert others == [
             "vm1: shared, not running",
             "vm2: desktop, not running",
         ]

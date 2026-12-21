@@ -120,6 +120,17 @@ ALIASES: dict[str, str] = {
     "menu": "applications",
     "printscr": "printscreen",
     "back": "backspace",
+    ",": "comma",
+    ".": "period",
+    "/": "slash",
+    "\\": "backslash",
+    ";": "semicolon",
+    "'": "apostrophe",
+    "[": "leftbracket",
+    "]": "rightbracket",
+    "-": "minus",
+    "=": "equals",
+    "`": "grave",
 }
 
 
@@ -145,7 +156,7 @@ def parse_key(name: str) -> Key:
     if key is None:
         choices = [*KEYS, *ALIASES]
         close = difflib.get_close_matches(lowered, choices, n=3, cutoff=0.6)
-        raise UnknownKey(name, [KEYS[ALIASES.get(c, c)].name for c in dict.fromkeys(close)])
+        raise UnknownKey(name, list(dict.fromkeys(KEYS[ALIASES.get(c, c)].name for c in close)))
     return key
 
 
@@ -157,8 +168,11 @@ def parse_gesture(text: str) -> Gesture:
     *modifiers, key = keys
     for modifier in modifiers:
         if modifier not in MODIFIERS.values():
+            meant = "+".join("NVDA" if k.name == "Insert" else k.name for k in keys)
             raise BadGesture(
-                text, f"{modifier.name} is not a modifier (NVDA, Control, Shift, Alt, Windows)"
+                text,
+                f"{modifier.name} is not a modifier (NVDA, Control, Shift, Alt, Windows)",
+                hint=f"did you mean {meant}?" if modifier.name == "Insert" else None,
             )
     if len(set(keys)) != len(keys):
         raise BadGesture(text, "a key is repeated")

@@ -82,11 +82,17 @@ class Keyboard:
         self.speech = speech
         self._lock = asyncio.Lock()
         self._closed = False
+        self._last_sent: float | None = None
         # Keys pressed since NVDA last joined. A release written just before a
         # drop may never arrive, so all of them are released on the next join.
         self._pressed: set[Key] = set()
         self._join = asyncio.Event()
         link.on_join = self.joined
+
+    @property
+    def idle_s(self) -> int | None:
+        """Whole seconds since the last key was sent. None if none was."""
+        return None if self._last_sent is None else int(time.monotonic() - self._last_sent)
 
     async def connected(self, timeout_s: float) -> None:
         """Wait up to `timeout_s` for the reader: NVDA may join after asc start returns."""
@@ -167,6 +173,7 @@ class Keyboard:
                 check()
                 self._pressed.add(key)
                 down.append(key)
+                self._last_sent = time.monotonic()
                 await self.link.send_key(key, pressed=True)
         finally:
             self._release(reversed(down))

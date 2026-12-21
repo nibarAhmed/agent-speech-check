@@ -128,7 +128,9 @@ includes a regression test that starts a press before NVDA joins.
 - **Key names.** Agents tried `plus` and `oemPlus`. The old hint pointed to
   `asc keys`, which lists screen reader commands.
   [PR #128](https://github.com/nibarAhmed/agent-speech-check/pull/128)
-  shows the corrected hint pointing to `asc press --help` for key names.
+  shows the corrected hint pointing to `asc press --help` for key names. After
+  v0.8.7, agents tried `Ctrl+,`, `[` and `insert+t`. The first two now work, and
+  the last suggests `NVDA+T`.
 
 ### Shared Windows VMs
 
@@ -145,6 +147,18 @@ an agent deployed over another session's running build and abandoned its
 own NVDA check. The [agent skill](../plugins/agent-speech-check/skills/asc/SKILL.md#rules)
 now tells agents to check for other users and coordinate before deploying,
 sending keys or stopping the instance.
+
+Threads after v0.8.7 (December 10 to 18) still shared one VM without knowing it: ten
+pairs sent keys within 90 seconds of each other. `asc status`, `asc status --all` and
+the "already running" error now say when keys were last sent.
+
+### Recordings that ended with the agent's turn
+
+In the same threads, six daemons ended without a "stopped" line in their log, each
+after a Claude Code turn ended, was interrupted or hit a usage limit. Four led to
+`asc is not running` on the next command. Starting the daemon from a job object that
+refuses breakaway and closing the job reproduced this; `asc start` now starts it
+outside that job ([findings](findings.md#starting-a-process-outside-the-callers-job)).
 
 ### Remote keyboard layouts
 

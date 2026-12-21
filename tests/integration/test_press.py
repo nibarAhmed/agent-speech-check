@@ -135,6 +135,20 @@ def test_protocol_faults_exit_3_and_recover(nvda: FakeNvda, fault: str, message:
     assert re.fullmatch(r'[0-9]+ said: "pressed Up"\n', run_asc("press", "Up").stdout)
 
 
+@pytest.mark.usefixtures("nvda")
+def test_when_keys_were_last_sent_is_shown() -> None:
+    """Another agent sees from it that the desktop is in use."""
+    assert "last keys: none sent\n" in run_asc("status").stdout
+    assert run_asc("press", "Tab").returncode == 0
+    ago = r"last keys: [0-9]+ s ago"
+    assert re.search(rf"^{ago}$", run_asc("status").stdout, re.MULTILINE)
+    assert re.search(rf"^default: shared, .*, {ago}$", run_asc("status", "--all").stdout)
+    again = run_asc("start", "--mode", "watch")
+    assert re.search(
+        rf"^error: asc is already running in shared mode \({ago}\)$", again.stderr, re.M
+    )
+
+
 def test_disconnect_mid_gesture_releases_after_reconnect(nvda: FakeNvda) -> None:
     nvda.replies["Shift+Tab"] = f.DISCONNECT_MID_GESTURE
     joins = nvda.joins
