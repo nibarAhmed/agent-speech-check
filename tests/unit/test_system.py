@@ -33,7 +33,14 @@ from agent_speech_check.errors import (
 )
 from agent_speech_check.nvda import launcher
 from agent_speech_check.nvda.nvda_config import RelayAddress
-from agent_speech_check.system import machine, paths, powershell, processes, wait, winapi
+from agent_speech_check.system import (
+    machine,
+    paths,
+    powershell,
+    processes,
+    wait,
+    winapi,
+)
 
 
 @pytest.mark.windows
@@ -46,6 +53,55 @@ def test_kill_on_close_job_kills_the_child() -> None:
         assert child.wait(10) is not None
     finally:
         child.kill()
+
+
+@pytest.mark.windows
+def test_detached_outlives_a_job_that_refuses_breakaway(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An agent's shell can be such a job, closed when its turn ends."""
+    monkeypatch.setenv("ASC_TEST_VALUE", f"{chr(0xE9)}{chr(0x4E2D)}=1")
+    survivor = tmp_path / "survivor.py"
+    survivor.write_text(
+        "import os, time\n"
+        "from pathlib import Path\n"
+        "Path('started').touch()\n"
+        "deadline = time.monotonic() + 30\n"
+        "while not Path('closed').exists() and time.monotonic() < deadline:\n"
+        "    time.sleep(0.05)\n"
+        "Path('part').write_text(os.environ['ASC_TEST_VALUE'], encoding='utf-8')\n"
+        "os.replace('part', 'survived')\n",
+        encoding="utf-8",
+    )
+    command = [sys.executable, str(survivor)]
+    code = (
+        "import os, subprocess, sys\n"
+        "from pathlib import Path\n"
+        "from agent_speech_check.system import spawn\n"
+        "print(os.getpid(), flush=True)\n"
+        "sys.stdin.readline()\n"
+        f"spawn.detached({command!r}, subprocess.DEVNULL, Path({str(tmp_path)!r}))\n"
+        "sys.stdin.readline()\n"
+    )
+    shell = subprocess.Popen(  # noqa: S603 - our own script
+        [sys.executable, "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+    )
+    try:
+        assert shell.stdin is not None
+        assert shell.stdout is not None
+        job = winapi.kill_on_close_job(int(shell.stdout.readline()))
+        try:
+            shell.stdin.write("go\n")
+            shell.stdin.flush()
+            assert wait.poll_until((tmp_path / "started").exists, 30, 0.05)
+        finally:
+            winapi.close_handle(job)
+        assert shell.wait(10) is not None
+        (tmp_path / "closed").touch()
+        assert wait.poll_until((tmp_path / "survived").exists, 10, 0.05)
+        assert (tmp_path / "survived").read_text(encoding="utf-8") == os.environ["ASC_TEST_VALUE"]
+    finally:
+        shell.kill()
 
 
 def test_kill_tree_ends_the_processes_it_started_too() -> None:

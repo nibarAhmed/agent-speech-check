@@ -164,6 +164,7 @@ def allow_foreground() -> bool:
 JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000
 JOB_OBJECT_EXTENDED_LIMIT_INFORMATION_CLASS = 9
 PROCESS_SET_QUOTA = 0x0100
+PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 
 
 class _IoCounters(ctypes.Structure):
@@ -214,6 +215,11 @@ _kernel32.SetInformationJobObject.argtypes = [
     wintypes.DWORD,
 ]
 _kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+_kernel32.IsProcessInJob.argtypes = [
+    wintypes.HANDLE,
+    wintypes.HANDLE,
+    ctypes.POINTER(wintypes.BOOL),
+]
 
 
 def kill_on_close_job(pid: int) -> int:
@@ -244,6 +250,20 @@ def kill_on_close_job(pid: int) -> int:
         _kernel32.CloseHandle(job)
         raise
     return int(job)
+
+
+def in_job(pid: int) -> bool:
+    """Whether a process is in any job object. False if it's already gone."""
+    process = _kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+    if not process:
+        return False
+    try:
+        found = wintypes.BOOL()
+        if not _kernel32.IsProcessInJob(process, None, ctypes.byref(found)):
+            raise _win_error()
+        return bool(found.value)
+    finally:
+        _kernel32.CloseHandle(process)
 
 
 def close_handle(handle: int) -> None:

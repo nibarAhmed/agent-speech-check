@@ -37,6 +37,19 @@ listener:
 - To confirm the lock is on before trusting a run, check that
   `AllowSetForegroundWindow` fails with error 5.
 
+## Starting a process outside the caller's job
+
+- Claude Code's Bash tool on Windows runs commands in a job object that refuses
+  breakaway: `CREATE_BREAKAWAY_FROM_JOB` fails with error 5. A daemon started there
+  stays in the job and dies when the job closes. Its PowerShell tool used no job.
+- Breakaway can also succeed and not be enough: a process leaves only the jobs that
+  allow it, so an outer job that refuses still holds it. `uv`'s `python.exe`
+  launcher adds such an inner job.
+- What works: WMI's `Win32_Process.Create`. The process starts in none of the
+  caller's jobs, in the same session, on `WinSta0\Default`, with the same
+  elevation and the environment passed to it. It can't take a file as stderr, and
+  took about 0.3 s through Windows PowerShell on Windows 11.
+
 ## Installed and portable NVDA
 
 - An installed NVDA's `nvda.exe` (`C:\Program Files\NVDA`) carries

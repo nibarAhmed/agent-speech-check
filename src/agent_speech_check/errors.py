@@ -127,8 +127,8 @@ class UnknownKey(UsageError):
 
 
 class BadGesture(UsageError):
-    def __init__(self, gesture: str, reason: str) -> None:
-        super().__init__(f"bad gesture {show(gesture)}: {reason}")
+    def __init__(self, gesture: str, reason: str, hint: str | None = None) -> None:
+        super().__init__(f"bad gesture {show(gesture)}: {reason}", hint=hint)
 
 
 class BadSetting(UsageError):
@@ -163,10 +163,11 @@ class DaemonUnstoppable(OperationalError):
 
 
 class AlreadyRunning(OperationalError):
-    def __init__(self, mode: str | None = None) -> None:
+    def __init__(self, mode: str | None = None, last_keys: str | None = None) -> None:
         where = f" in {mode} mode" if mode else ""
+        keys = f" (last keys: {last_keys})" if last_keys else ""
         super().__init__(
-            f"asc is already running{where}",
+            f"asc is already running{where}{keys}",
             hint="asc stop only if you started it",
         )
 

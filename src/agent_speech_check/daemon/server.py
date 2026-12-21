@@ -49,13 +49,14 @@ from agent_speech_check.inputs.keys import Gesture, Hotkey, text_gestures
 from agent_speech_check.nvda import launcher, nvda_config, relay
 from agent_speech_check.nvda.relay import Relay
 from agent_speech_check.orca.link import OrcaLink, watch_secret
-from agent_speech_check.system import locks, machine, paths, winapi
+from agent_speech_check.system import locks, machine, paths, spawn, winapi
 from agent_speech_check.system.paths import mode_dir, relay_dir, state_root, write_atomic
 from agent_speech_check.system.ssh import Tunnel
 
 log = logging.getLogger(__name__)
 
 LOG_FILE = "daemon.log"
+ERR_FILE = "daemon.err"
 START_ERROR_FILE = "start_error.json"
 STOP_DELAY_S = 0.05
 
@@ -277,6 +278,7 @@ class Daemon:
             "restarted": isinstance(self.link, OrcaLink) and self.link.restarted,
             "panic_key": None if self.panic is None else self.target.panic_key.text,
             "running": list(self.running),
+            "keys_idle_s": self.keyboard.idle_s,
         }
 
     def _address(self) -> dict[str, Any]:
@@ -576,6 +578,7 @@ def run(target_json: str) -> int:
     target = Target.from_json(target_json)
     folder = mode_dir(target.mode)
     folder.mkdir(parents=True, exist_ok=True)
+    spawn.log_errors_to(folder / ERR_FILE)
     _setup_logging(folder)
     daemon: Daemon | None = None
     try:

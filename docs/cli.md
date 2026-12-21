@@ -435,7 +435,11 @@ checks depends on the mode: see [Modes](#modes).
   and waits for your approval in NVDA (see [Watch mode](#watch-mode)). If NVDA
   still isn't connected, it says so and exits 0: `asc status` shows when it is.
 - Refuses if `asc` is already running, in this mode or another (the message
-  names that mode), and exits 3 with the last daemon log lines if it fails to start.
+  names that mode and when keys were last sent), and exits 3 with the last daemon log
+  lines if it fails to start.
+- On Windows the daemon keeps running when the shell that started it ends, even one
+  whose job object kills its processes, as some agents' shells do. If Windows won't
+  allow that, it prints a warning.
 - For installed releases (outside `CI`), prints a one-time notice when the
   bundled AI agent skill has changed since the last run so you can update your
   installed skill (see [Updates](#updates)).
@@ -490,6 +494,9 @@ speech: 12 lines kept, latest 12
 - `browse/focus` is `unknown` until the screen reader first switches modes.
 - A `last error:` line says why the last failed connection was dropped (for
   example a wrong channel key), until NVDA next joins.
+- In modes that send keys, `last keys:` says how long ago any client last sent one
+  (`none sent` since `asc start` if none did). On a shared machine, a recent time
+  that isn't yours means another agent is using it.
 - When the mode has a [panic key](#panic-key), it shows it.
 - If `asc` isn't running, it exits 3.
 - With Orca the line is `orca: connected`.
@@ -497,7 +504,7 @@ speech: 12 lines kept, latest 12
   `tunnel up` or `tunnel down (WHY)`.
 - `--all` lists every configured or running [instance](#instances) (the default
   instance and each named one) with its mode, remote machine if any, and
-  whether it is running and connected. It exits 0 even when nothing runs, and
+  whether it is running and connected, and its `last keys:`. It exits 0 even when nothing runs, and
   cannot be combined with `--nvda-ini` (exit 2).
 - `--nvda-ini` prints a ready-to-use `nvda.ini` for connecting a remote Windows
   NVDA unattended (see [Remote mode](#remote-mode)) instead of the normal
@@ -608,7 +615,7 @@ could not hold them all.
   doesn't matter. Aliases such as `Ctrl`, `Esc`, `Del`, `PgDn`,
   `Win` and `Super` work. Punctuation keys are `Comma`, `Period`, `Slash`,
   `Backslash`, `Semicolon`, `Apostrophe`, `LeftBracket`, `RightBracket`,
-  `Minus`, `Equals` and `Grave`. Numpad keys (`Numpad0` to `Numpad9`,
+  `Minus`, `Equals` and `Grave`, or the character itself (`Control+,`). Numpad keys (`Numpad0` to `Numpad9`,
   `NumpadPlus`, `NumpadMinus` and so on) are sent as NVDA's desktop layout expects
   them, with Num Lock off. Look commands up with [`asc keys`](#asc-keys).
 - Every gesture is checked before the first is sent. An unknown key exits 2

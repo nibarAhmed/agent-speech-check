@@ -52,8 +52,10 @@ On Linux only desktop, watch and remote mode exist.
 - Remote mode: run `asc status --all` first: if an instance already lists the
   machine, use that one. A machine belongs to one instance, shared by every agent.
   Before deploying, sending keys or stopping the instance, check active tasks
-  for other agents using that desktop. A running instance alone doesn't tell
-  you who's using it. Coordinate with the other agent if the desktop is busy.
+  for other agents using that desktop. `last keys:` in `asc status` says how long
+  ago any agent sent keys: a recent time that wasn't you means someone is using it,
+  though an old one doesn't prove it's free. Coordinate with the other agent if
+  the desktop is busy.
   If you can't tell whether it's free, ask the user before proceeding.
 - Create a remote instance only if `asc status --all` doesn't list the machine.
   Configuring a named instance leaves the user's defaults alone, so you don't
@@ -85,8 +87,10 @@ asc stop                          # when done
 - For `--since`, pass this step's mark, the last line number printed by the
   previous command, or N from `(nothing said after N)`. Line numbers reset on
   each `asc start`.
-- If `asc start` says `asc` already runs, another session may own it: stop it
-  only if it's the wrong mode and no other session is using it.
+- If `asc start` says `asc` already runs and you didn't start it, another session
+  may own it. `last keys:` in the error helps show whether it's busy. In the right
+  mode, use it once the desktop is free. In the wrong mode, wait, and ask the user
+  before stopping it.
 - If a press's speech appears only in the next command's output, raise
   `settle_ms`; if a slow app times out, raise `timeout_ms` or
   `launch_timeout_ms` (`asc config set`).
