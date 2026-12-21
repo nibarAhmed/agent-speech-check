@@ -87,8 +87,10 @@ asc stop                          # when done
 - For `--since`, pass this step's mark, the last line number printed by the
   previous command, or N from `(nothing said after N)`. Line numbers reset on
   each `asc start`.
-- If `asc start` says `asc` already runs, another session may own it: stop it
-  only if it's the wrong mode and no other session is using it.
+- If `asc start` says `asc` already runs and you didn't start it, another session
+  may own it. `last keys:` in the error helps show whether it's busy. In the right
+  mode, use it once the desktop is free. In the wrong mode, wait, and ask the user
+  before stopping it.
 - If a press's speech appears only in the next command's output, raise
   `settle_ms`; if a slow app times out, raise `timeout_ms` or
   `launch_timeout_ms` (`asc config set`).
