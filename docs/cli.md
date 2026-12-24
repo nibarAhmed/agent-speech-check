@@ -109,8 +109,8 @@ programs that present a recording secret set in Orca's environment at startup:
   does depends on `restart_orca` in `[watch]` (default `ask`):
   - `ask`: in an interactive terminal inside your desktop session, asks before
     restarting Orca with the secret; without a terminal (for example, when run
-    by an agent), fails with a hint to run `asc start --mode watch` in a
-    terminal once or enable `restart_orca` `always`.
+    by an agent), fails with a hint to ask you to run
+    `asc start --mode watch` in a terminal once.
   - `always`: restarts your running Orca automatically when needed (even when
     run by an agent), as long as a desktop display (`DISPLAY` or
     `WAYLAND_DISPLAY`) is present.
@@ -183,7 +183,7 @@ audio device is required: `asc` records what Orca would speak.
   desktop modifier).
 - `asc type` sends each character directly by Unicode keysym, independent of
   the keyboard layout.
-- `asc launch CMD` splits `CMD` using shell quoting rules and executes it
+- `asc launch CMD` splits a quoted `CMD` using shell quoting rules and executes it
   directly (without a shell) on the hidden display. Launched apps run with a
   fresh, empty temporary home folder on each `asc start`.
 - `asc stop` (as well as the daemon exiting or the connection dropping)
@@ -210,7 +210,7 @@ asc start --mode remote --instance vm1
 - Remote mode only runs in a named [instance](#instances) (one per machine), so
   forgetting `--instance` can never accidentally drive another agent's VM.
   Remote is the default mode, but `asc start` without `--instance` exits 2,
-  with a hint naming the commands to configure and start a named instance
+  with a hint to ask which machine to use, and the commands to configure and start its instance
   (and `asc status --all` to list existing ones).
 - A machine belongs to one instance: the last one that ran on it, as long as
   that instance exists. In any other instance, `asc start` exits 3 and names
@@ -425,7 +425,7 @@ checks depends on the mode: see [Modes](#modes).
 |---|---|---|
 | `--mode MODE` | the `mode` setting, else remote | the mode to start, with its settings |
 | `--nvda-setting SECTION.KEY=VALUE` | the mode's `nvda_settings` | an `nvda.ini` setting for the NVDA `asc` launches (repeatable) |
-| `--i-understand` | off | shared mode: yes, send keys into my own session |
+| `--i-understand` | off | shared mode: the user asked for it and agrees to keys in their own session |
 
 - `--nvda-setting` merges with the mode's `nvda_settings`, overriding any
   matching key. Names use letters, digits, and `_`, with dots for nested
@@ -491,13 +491,16 @@ browse/focus: unknown
 speech: 12 lines kept, latest 12
 ```
 
-- When NVDA isn't connected it prints how to connect it.
+- When NVDA isn't connected it prints how to connect it, and tells an agent to
+  ask the user to do that and wait, not to restart NVDA or edit its `nvda.ini`.
+  A remote NVDA already set up for `asc` joins by itself within seconds.
 - `browse/focus` is `unknown` until the screen reader first switches modes.
 - A `last error:` line says why the last failed connection was dropped (for
   example a wrong channel key), until NVDA next joins.
 - In modes that send keys, `last keys:` says how long ago any client last sent one
   (`none sent` since `asc start` if none did). On a shared machine, a recent time
-  that isn't yours means another agent is using it.
+  that isn't yours means another agent may be using it: `asc` can't tell who sent
+  them, so for the first 10 minutes it says to ask the user.
 - When the mode has a [panic key](#panic-key), it shows it.
 - If `asc` isn't running, it exits 3.
 - With Orca the line is `orca: connected`.
@@ -709,7 +712,7 @@ asc keys --layout laptop current line
 ### `asc launch`
 
 ```
-asc launch [--title REGEX] [--timeout MS] CMD
+asc launch [--title REGEX] [--timeout MS] [--] CMD [ARG ...]
 ```
 
 Starts `CMD` and waits until the screen reader says something matching `--title`,
@@ -719,10 +722,15 @@ the app on that machine and use `asc wait`.
 
 | Argument or option | Default | Meaning |
 |---|---|---|
-| `CMD` | (required) | the command to start |
+| `CMD [ARG ...]` | (required) | the command to start, as separate words or quoted as one |
 | `--title REGEX` | anything | wait until the screen reader says this |
 | `--timeout MS` | `launch_timeout_ms`, 30000 | how long to wait, 100 to 600000 |
 
+- `--title` and `--timeout` are always `asc`'s, before or after `CMD`. If `CMD` has
+  options of its own, quote all of it, or put `--` before it and `asc`'s options
+  before that. Otherwise they exit 2, so a mistyped `--title` never reaches the app.
+- A `CMD` given as one word is a whole command line, so quote a path with spaces
+  inside it (`'"C:\My Apps\app.exe"'`).
 - Local commands run in your current working directory. A command that can't
   start exits 3, and the screen reader disconnecting meanwhile is handled as in
   `wait`.
@@ -737,7 +745,9 @@ the app on that machine and use `asc wait`.
 
 ```shell
 asc launch "notepad.exe" --title "Notepad"
+asc launch python3 app.py --title "My App"
 asc launch "py -m myapp" --title "My App" --timeout 60000
+asc launch --title "My App" -- py -m myapp
 ```
 
 ### `asc get-nvda`

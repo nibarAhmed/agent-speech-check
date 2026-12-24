@@ -174,7 +174,7 @@ class SharedNeedsConsent(OperationalError):
     def __init__(self) -> None:
         super().__init__(
             "shared mode sends keys into your own Windows session through your own NVDA",
-            hint="if that is what you want, add --i-understand; a panic hotkey stops asc",
+            hint="add --i-understand only if the user asked for shared mode; otherwise ask them",
         )
 
 

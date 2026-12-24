@@ -85,6 +85,8 @@ class Command:
     takes_mode: bool = False
     windows_only: bool = False
     linux_only: bool = False
+    # The hint for arguments it does not know, when its --help is not the best one.
+    unknown_hint: str | None = None
 
 
 def _add_instance(parser: argparse.ArgumentParser, default: str | None) -> None:
@@ -138,7 +140,7 @@ def _start_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--i-understand",
         action="store_true",
-        help="shared mode: confirm sending keys into your own Windows session",
+        help="shared mode: only if the user asked for it, as keys go to their own session",
     )
 
 
@@ -224,7 +226,12 @@ def _keys_args(parser: argparse.ArgumentParser) -> None:
 
 
 def _launch_args(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("app", metavar="CMD", help="command line to start")
+    parser.add_argument(
+        "app",
+        nargs="+",
+        metavar="CMD",
+        help="command to start; quote it, or put -- before it, if it has options of its own",
+    )
     parser.add_argument("--title", metavar="REGEX", help="wait until the screen reader says this")
     _timeout(parser, "launch_timeout_ms")
 
@@ -298,6 +305,8 @@ class _Parser(argparse.ArgumentParser):
     without argparse's usage block. Subparsers are made of this class too, and
     each refuses its own leftovers, so the hint names the help that lists them."""
 
+    unknown_hint: str | None = None
+
     def error(self, message: str) -> NoReturn:
         raise UsageError(message, hint=f"{self.prog} --help")
 
@@ -307,7 +316,8 @@ class _Parser(argparse.ArgumentParser):
         parsed, extra = super().parse_known_args(args, namespace)
         if extra:
             raise UsageError(
-                f"unrecognized arguments: {' '.join(extra)}", hint=f"{self.prog} --help"
+                f"unrecognized arguments: {' '.join(extra)}",
+                hint=self.unknown_hint or f"{self.prog} --help",
             )
         return parsed, extra
 
@@ -330,6 +340,7 @@ def build_parser() -> argparse.ArgumentParser:
             epilog=command.examples or None,
             formatter_class=_HelpFormatter,
         )
+        sub.unknown_hint = command.unknown_hint
         # Suppressed, so a subcommand without it keeps the one given before it.
         _add_instance(sub, argparse.SUPPRESS)
         if command.takes_mode:
@@ -340,6 +351,19 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 # ---------------------------------------------------------------- output
+
+
+OWN_NOT_CONNECTED = (
+    "ask the user to connect it, then stop and wait for them; "
+    "don't restart NVDA or edit its nvda.ini"
+)
+# An NVDA already set up for asc joins by itself, seconds after asc start returns.
+REMOTE_NOT_CONNECTED = (
+    "if asc status still says this in 15 s, ask the user to connect it, or to start NVDA (its"
+    ' "Start NVDA after I sign in" setting keeps it running), then stop and wait for them;'
+    " don't restart NVDA or edit its nvda.ini, unless you manage that machine for the user"
+    " (asc status --nvda-ini)"
+)
 
 
 def _connect_line(status: dict[str, Any]) -> str:
@@ -368,14 +392,19 @@ def _show_status(status: dict[str, Any]) -> None:
     # None for Orca, which asc starts or records itself, and for a remote key not read yet.
     if not status["connected"] and status["channel"] is not None:
         print(_connect_line(status))
-        if status["ssh"]:
-            print('NVDA not running there? Turn on its "Start NVDA after I sign in" setting')
+        if status["mode"] == "remote":
+            print(REMOTE_NOT_CONNECTED)
+        elif status["mode"] != "desktop":
+            print(OWN_NOT_CONNECTED)
     print(f"browse/focus: {status['browse_focus']}")
     print(f"speech: {status['lines']} lines kept, latest {status['latest']}")
     if (last_keys := session.last_keys(status)) is not None:
         print(f"last keys: {last_keys}")
     if status.get("panic_key"):
-        print(f"panic key: {status['panic_key']} stops asc and releases keys")
+        print(
+            f"panic key: {status['panic_key']} stops asc and releases keys;"
+            " tell the user before you send any"
+        )
     if status["last_error"]:
         print(f"last error: {status['last_error']}")
 
@@ -808,8 +837,8 @@ modes:
            restarting Orca with asc's secret; configure with restart_orca.)
   desktop  start asc's own screen reader (portable NVDA on Windows, hidden
            Orca on Linux)
-  shared   send keys through your own running NVDA on Windows (requires
-           --i-understand every time)
+  shared   send keys through the user's own running NVDA on Windows, only if
+           they asked for it (requires --i-understand every time)
   remote   reach NVDA or Orca on another machine over ssh (requires --instance;
            os windows tunnels to 127.0.0.1 for an NVDA you start there, os
            linux starts Orca there)""",
@@ -886,6 +915,12 @@ as numbered lines, or (nothing said after N). Pass the last printed line number
 (or N) as the next --since for wait or speech.
 With --expect, asc waits up to --timeout for a match before exiting 1.
 Keys are names joined by +, as NVDA writes them. Look commands up with asc keys.
+Common ones, for NVDA and for Orca:
+  window title         NVDA+T      Orca+NumpadEnter
+  current focus        NVDA+Tab    NumpadEnter
+  browse/focus mode    NVDA+Space  Orca+A
+If it says "unknown" or "window unavailable", the app may not have focus: check
+the window title.
 Punctuation keys are Comma, Period, Slash, Backslash, Semicolon, Apostrophe,
 LeftBracket, RightBracket, Minus, Equals and Grave, or the character itself, as
 in Control+,; numpad keys are Numpad0 to
@@ -940,13 +975,18 @@ examples:
         """\
 Start CMD and wait until the screen reader says text matching --title (a regex),
 or any speech if --title is omitted. Prints what was said, numbered like press.
+If CMD has options of its own, quote all of it, or put -- before it and asc's
+options before that.
 Refused in remote mode with os windows: start the app there, then use asc wait.""",
         cmd_launch,
         _launch_args,
         examples="""\
 examples:
   asc launch "notepad.exe" --title "Notepad"
-  asc launch "py -m myapp" --title "My App" --timeout 60000""",
+  asc launch python3 app.py --title "My App"
+  asc launch "py -m myapp" --title "My App" --timeout 60000
+  asc launch --title "My App" -- py -m myapp""",
+        unknown_hint="if they belong to CMD: asc launch [--title REGEX] -- CMD",
     ),
     "get-nvda": Command(
         "download a portable NVDA for desktop mode (Windows)",

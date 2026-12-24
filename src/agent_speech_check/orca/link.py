@@ -190,7 +190,7 @@ def _failed(kind: str, reason: str) -> Failed:
         return Failed(
             OperationalError(
                 f"asc can't hear your Orca: {reason}",
-                hint=f"restart Orca for asc: {restart_command(watch_secret_file())}",
+                hint=f"ask the user to restart Orca with: {restart_command(watch_secret_file())}",
             )
         )
     if kind == "restart":
@@ -198,8 +198,8 @@ def _failed(kind: str, reason: str) -> Failed:
             OperationalError(
                 f"asc can't hear your Orca: {reason}",
                 hint=(
-                    "run asc start --mode watch in a terminal to restart Orca "
-                    "(or set restart_orca to always if you want asc to restart it without asking)"
+                    "ask the user to run asc start --mode watch in a terminal, "
+                    "which offers to restart their Orca"
                 ),
             ),
             restart_needed=True,

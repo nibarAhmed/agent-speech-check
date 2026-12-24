@@ -97,6 +97,21 @@ def test_bad_arguments_are_a_short_usage_error(capsys: pytest.CaptureFixture[str
     assert err == "error: unrecognized arguments: --no-such-flag\nhint: asc press --help\n"
 
 
+def test_launch_takes_a_command_of_several_words() -> None:
+    parse = build_parser().parse_args
+    for argv in (
+        ["python3", "app.py", "--title", "My App"],
+        ["--title", "My App", "--", "python3", "app.py"],
+    ):
+        args = parse(["launch", *argv])
+        assert (args.app, args.title) == (["python3", "app.py"], "My App")
+    # The app's own options are never guessed at, so a mistyped --title is still caught.
+    assert parse(["launch", "--", "py", "-m", "x", "--title", "Y"]).title is None
+    with pytest.raises(UsageError) as error:
+        parse(["launch", "py", "-m", "x"])
+    assert "-- CMD" in (error.value.hint or "")
+
+
 def test_wait_needs_since_and_says_where_it_comes_from(
     capsys: pytest.CaptureFixture[str],
 ) -> None:

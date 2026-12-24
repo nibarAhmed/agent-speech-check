@@ -121,8 +121,8 @@ class Keyboard:
             # On Windows your NVDA runs in watch mode, and desktop mode refuses to start beside it.
             if sys.platform == "win32":
                 hint = (
-                    "asc stop, then asc start --mode shared --i-understand "
-                    "(or --mode remote --instance NAME)"
+                    "ask the user which mode to switch to: --mode shared (keys go to their own "
+                    "session) or --mode remote --instance NAME"
                 )
             else:
                 hint = (

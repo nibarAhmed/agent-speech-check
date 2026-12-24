@@ -92,7 +92,7 @@ def test_orca_reads_a_form(
     started = run_asc("start", *([] if over_ssh else ["--mode", "desktop"]))
     assert started.returncode == 0, started.stderr
     try:
-        launched = run_asc("launch", f"/usr/bin/python3 {form}", "--title", "asc e2e form")
+        launched = run_asc("launch", "/usr/bin/python3", str(form), "--title", "asc e2e form")
         assert launched.returncode == 0, launched.stderr
         assert "Name" in launched.stdout
         for proc in psutil.process_iter(["name"]):

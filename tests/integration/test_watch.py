@@ -57,7 +57,7 @@ def test_watch_session(env: Env) -> None:
         refused = run_asc("press", "Tab")
         assert refused.returncode == 3
         assert "watch mode, which never sends keys" in refused.stderr
-        assert "--mode shared --i-understand" in refused.stderr
+        assert "ask the user" in refused.stderr
         assert not any(m.get("type") == "key" for m in fake.received)
 
         missed = run_asc("wait", "nope", "--since", "1", "--timeout", "200")

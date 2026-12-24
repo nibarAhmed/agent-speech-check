@@ -138,7 +138,7 @@ def test_when_keys_were_last_sent_is_shown() -> None:
     """Another agent sees from it that the desktop is in use."""
     assert "last keys: none sent\n" in run_asc("status").stdout
     assert run_asc("press", "Tab").returncode == 0
-    ago = r"last keys: [0-9]+ s ago"
+    ago = r"last keys: [0-9]+ s ago; if that wasn't you, ask the user before going on"
     assert re.search(rf"^{ago}$", run_asc("status").stdout, re.MULTILINE)
     assert re.search(rf"^default: shared, .*, {ago}$", run_asc("status", "--all").stdout)
     again = run_asc("start", "--mode", "watch")

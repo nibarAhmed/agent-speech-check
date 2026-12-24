@@ -66,7 +66,7 @@ def test_launch_waits_for_the_title(
         encoding="utf-8",
     )
     monkeypatch.chdir(work)
-    launching = start_asc("launch", f'"{sys.executable}" app.py', "--title", "My App")
+    launching = start_asc("launch", sys.executable, "app.py", "--title", "My App")
     env.wait_running("shared", "launch")
     nvda.say("Loading")
     nvda.say("My App window")

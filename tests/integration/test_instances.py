@@ -61,7 +61,7 @@ def test_instances_run_side_by_side(env: Env, monkeypatch: pytest.MonkeyPatch) -
         assert all_status.returncode == 0, all_status.stderr
         default, *others = all_status.stdout.splitlines()
         assert re.fullmatch(
-            r"default: shared, running, nvda: connected, last keys: [0-9]+ s ago", default
+            r"default: shared, running, nvda: connected, last keys: [0-9]+ s ago; .*", default
         )
         assert others == [
             "vm1: shared, not running",
