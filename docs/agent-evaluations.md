@@ -174,7 +174,7 @@ skill, with the 1,784-word skill and with a 427-word version. Each task ran thre
 times per version on `asc` 0.8.8: six tasks with Orca in containers, five with a real
 NVDA on Windows VMs and one through remote mode, 108 runs in all. Follow-up runs
 tested several drafts and the text that replaced the skill (605 words, before review
-added two short clauses), and repeated two tasks with the 1,784-word skill; the table
+added a few short clauses), and repeated two tasks with the 1,784-word skill; the table
 counts those repeats. The agents could read the test apps' source, and nothing covered
 installing, CI or uninstalling.
 

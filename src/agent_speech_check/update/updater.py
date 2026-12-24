@@ -44,7 +44,7 @@ LATEST_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 DOWNLOAD_PREFIX = f"https://github.com/{REPO}/releases/download/"
 SKILL_URL = f"https://github.com/{REPO}#ai-agent-skill"
 # SHA-256 of plugins/agent-speech-check/skills/asc/SKILL.md (LF); test_plugin.py enforces it.
-SKILL_SHA256 = "8d28a333aa43c100540b51c6253ea6ab6cf8468b28925a26d7b7931c2758706b"
+SKILL_SHA256 = "d563e5e4f26a8ac4de24a7ed8cdc2674552db9ba87e2872e54218c7c43d7c87f"
 # `uname -m` of the Linux machines a tarball is built for.
 LINUX_MACHINES = ("x86_64", "aarch64")
 # The tarball's one top folder, which holds versions/V and the `current` link.

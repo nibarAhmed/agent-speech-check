@@ -25,16 +25,18 @@ https://github.com/nibarAhmed/agent-speech-check#install.
   panic key from `asc status` before you send any.
 - Watch mode records everything the user's screen reader says: `asc stop` as soon
   as you finish.
-- Tell the user about any setting you change, and never run `asc uninstall` unless
-  they ask for it.
+- Tell the user about any setting you change, and if `asc` says its skill was
+  updated. Never run `asc uninstall` unless they ask for it.
 
 ## Remote machines are shared
 
 - Run `asc status --all` first and use the instance that already lists the
-  machine. Create one only if none does, named after the machine.
+  machine. Create one only if none does, named after the machine. Pass
+  `--instance NAME` on every command, including `asc stop`.
 - `last keys:` says how long ago any agent sent keys. If it's recent and wasn't
   you, someone is using that desktop: don't send keys, launch, deploy or stop
-  the instance. Ask the user. An old time doesn't prove it's free.
+  the instance. Ask the user. An old time doesn't prove it's free: if you can't
+  tell, ask.
 
 ## If NVDA isn't connected
 
@@ -70,4 +72,4 @@ asc stop                          # when done
 - Before Enter, Space or `asc type`, confirm focus is on the intended control.
 - Silence can be the accessibility bug: check that the action happened before
   blaming the key.
-- `unknown` or `window unavailable` means the app doesn't have focus.
+- If a press speaks `unknown` or `window unavailable`, the app doesn't have focus.
