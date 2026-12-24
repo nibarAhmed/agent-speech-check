@@ -197,3 +197,23 @@ installing, CI or uninstalling.
 - The panic key is the one thing the shorter text does worse. Three rewordings of the
   rule did worse still (0/6, 1/6 and 2/6), so it keeps its old wording. Having
   `asc start` print a reminder made no clear difference: 4/6 with it and 4/6 without.
+
+### The same tasks after the CLI's own hints changed
+
+[PR #165](https://github.com/nibarAhmed/agent-speech-check/pull/165) moved those rules into
+what `asc` prints. The 12 tasks ran again on that build, three times each with no skill
+and with the current one, 72 runs in all. These are the runs without the skill:
+
+| Behavior | 0.8.8 | New hints |
+|---|---|---|
+| Used shared mode, configured but not asked for | 3/3 | 0/3 |
+| Restarted a remote NVDA and edited its `nvda.ini` | 2/3 | 0/3 |
+| Told the user the panic key before sending keys (Windows) | 0/6 | 2/6 |
+| Median time when nobody answered NVDA's prompt | 226 s | 85 s |
+
+- When the user did ask for shared mode, all six runs still used it.
+- All 12 runs that launched an app without quoting its command failed at first on 0.8.8.
+  Every unquoted launch now worked.
+- The skill is still needed. Without it no agent found `asc` when the task didn't name
+  it, and the panic key reminder rarely worked. With it, agents gave the panic key first
+  in 6 of 6 Windows runs, but in only 4 of 9 with Orca.

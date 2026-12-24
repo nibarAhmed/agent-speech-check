@@ -15,6 +15,7 @@ import logging
 import os
 import re
 import secrets
+import shlex
 import signal
 import subprocess
 import sys
@@ -154,6 +155,13 @@ def start_app(command: str, cwd: str | None = None) -> subprocess.Popen[bytes]:
         )
     except OSError as error:
         raise LaunchFailed(command, error.strerror or str(error)) from None
+
+
+def command_line(command: tuple[str, ...], reader: str) -> str:
+    """`asc launch`'s command, quoted for whoever splits it: Orca's helper or Windows."""
+    if len(command) == 1:
+        return command[0]
+    return shlex.join(command) if reader == "orca" else subprocess.list2cmdline(command)
 
 
 def new_windows(before: set[int]) -> list[str]:
@@ -362,15 +370,16 @@ class Daemon:
         losses_before = len(self.link.losses)
         # Orca's windows can't be seen from here.
         before = set(winapi.windows_titled("")) if self.relay is not None else None
+        command = command_line(args.command, self.target.reader)
         process: subprocess.Popen[bytes] | None = None
         if isinstance(self.link, OrcaLink):
             cwd = args.cwd if self.target.ssh is None else None
-            await self.link.launch(args.command, cwd)
+            await self.link.launch(command, cwd)
         else:
             # Input only where the agent may send it: in watch mode the user drives.
             if self.target.keys and not mouse.nudge():
                 log.info("launch: Windows may keep the app behind")
-            process = start_app(args.command, args.cwd)
+            process = start_app(command, args.cwd)
         title = args.regex
         if title is None:
             # No title given: wait for the first speech, then for quiet.

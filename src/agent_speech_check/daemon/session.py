@@ -34,6 +34,8 @@ POLL_S = 0.1
 TAIL_LINES = 10
 STATUS_TIMEOUT_S = 5.0
 CONNECT_TIMEOUT_S = 60.0
+# Keys sent this recently may mean another agent is still at work.
+RECENT_KEYS_S = 600
 
 
 def status(folder: Path) -> dict[str, Any]:
@@ -168,9 +170,9 @@ def check_instance(target: Target, *, defaulted: bool = False) -> None:
             if defaulted
             else "remote mode runs only in a named instance, one per VM",
             hint=(
-                "asc config set ssh USER@HOST --mode remote --instance NAME, the same for"
-                " os windows|linux, then asc start --instance NAME (asc status --all lists"
-                " instances)"
+                "ask the user which machine to use, and don't switch modes yourself."
+                " Unless asc status --all lists it: asc config set ssh USER@HOST --mode remote"
+                " --instance NAME, the same for os windows|linux, then asc start --instance NAME"
             ),
         )
 
@@ -237,9 +239,10 @@ def last_keys(status: dict[str, Any]) -> str | None:
     idle: int | None = status["keys_idle_s"]
     if idle is None:
         return "none sent"
-    if idle < 60:  # noqa: PLR2004 - seconds in a minute
-        return f"{idle} s ago"
-    return f"{idle // 60} min ago"
+    ago = f"{idle} s ago" if idle < 60 else f"{idle // 60} min ago"  # noqa: PLR2004 - a minute
+    if idle < RECENT_KEYS_S:
+        return f"{ago}; if that wasn't you, ask the user before going on"
+    return ago
 
 
 def _read_start_error(folder: Path) -> AscError | None:

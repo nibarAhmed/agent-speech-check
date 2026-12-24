@@ -174,7 +174,7 @@ class SharedNeedsConsent(OperationalError):
     def __init__(self) -> None:
         super().__init__(
             "shared mode sends keys into your own Windows session through your own NVDA",
-            hint="if that is what you want, add --i-understand; a panic hotkey stops asc",
+            hint="add --i-understand only if the user asked for shared mode; otherwise ask them",
         )
 
 
@@ -263,7 +263,7 @@ _BY_KIND = {category.kind: category for category in CATEGORIES}
 
 EXIT_INTERRUPTED = 130
 
-IPC_VERSION = 1
+IPC_VERSION = 2
 
 
 def from_kind(kind: str, message: str, hint: str | None = None) -> AscError:

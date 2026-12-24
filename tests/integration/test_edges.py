@@ -116,11 +116,15 @@ def test_garbage_from_daemon_is_internal_error() -> None:
 
 @pytest.mark.parametrize("daemon_reply", [b'{"v":99,"ok":true,"result":{}}\n'], indirect=True)
 @pytest.mark.usefixtures("daemon_reply")
-def test_old_daemon_version() -> None:
-    result = run_asc("status")
+def test_old_daemon_version(env: Env) -> None:
+    folder = env.folder("remote", "vm1")
+    folder.mkdir(parents=True)
+    (env.folder("watch") / "state.json").rename(folder / "state.json")
+    result = run_asc("status", "--instance", "vm1")
     assert result.returncode == 3
     assert f"speaks IPC version 99, not {IPC_VERSION}" in result.stderr
-    assert "hint: asc stop, then asc start" in result.stderr
+    assert "hint: asc stop --instance vm1, then asc start --instance vm1\n" in result.stderr
+    (folder / "state.json").unlink()
 
 
 @pytest.mark.parametrize("daemon_reply", [b""], indirect=True)
