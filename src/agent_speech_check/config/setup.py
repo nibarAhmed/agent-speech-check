@@ -9,10 +9,8 @@ marked with the word "(default)" on its choice, never by a symbol alone like
 low punctuation level. Around a word, the brackets can go and the word stays.
 """
 
-from __future__ import annotations
-
 import sys
-from dataclasses import dataclass, fields
+from dataclasses import dataclass
 from typing import Any
 
 from agent_speech_check.config import prefs
@@ -88,9 +86,6 @@ RESTART_ORCA = _choices(
     },
     default="ask",
 )
-# Fails at import unless each question has exactly one default.
-for _question in (NVDA_SOURCES, LAYOUTS, OSES, RESTART_ORCA):
-    default_of(_question)
 
 
 def _columns(rows: list[tuple[str, str]]) -> list[str]:
@@ -153,37 +148,22 @@ class Answers:
     restart_orca: str = default_of(RESTART_ORCA)
 
 
-def _every_answer(labels: dict[str, str]) -> dict[str, str]:
-    """Each answer but the mode, with its name in the summary: an answer
-    without a name fails at import."""
-    return {field.name: labels[field.name] for field in fields(Answers) if field.name != "mode"}
-
-
-LABELS = _every_answer(
-    {
-        "nvda_dir": "NVDA",
-        "keys_layout": "Keyboard layout",
-        "os": "Other machine runs",
-        "ssh": "Reached with ssh",
-        "restart_orca": "Restart Orca",
-    }
-)
-
-
-def _per_mode(questions: dict[str, tuple[str, ...]]) -> dict[str, tuple[str, ...]]:
-    """Modes from `prefs`, so a new mode fails at import until it is listed."""
-    return {mode: questions[mode] for mode in prefs.MODES}
+LABELS = {
+    "nvda_dir": "NVDA",
+    "keys_layout": "Keyboard layout",
+    "os": "Other machine runs",
+    "ssh": "Reached with ssh",
+    "restart_orca": "Restart Orca",
+}
 
 
 # The answers each mode asks for, in order, where it runs (see `runs_here` and `asks`).
-QUESTIONS = _per_mode(
-    {
-        "watch": ("keys_layout", "restart_orca"),
-        "desktop": ("nvda_dir",),
-        "shared": ("keys_layout",),
-        "remote": ("os", "ssh", "keys_layout"),
-    }
-)
+QUESTIONS = {
+    "watch": ("keys_layout", "restart_orca"),
+    "desktop": ("nvda_dir",),
+    "shared": ("keys_layout",),
+    "remote": ("os", "ssh", "keys_layout"),
+}
 
 
 def runs_here(mode: str, *, named: bool) -> bool:

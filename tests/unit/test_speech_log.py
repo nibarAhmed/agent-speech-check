@@ -24,7 +24,7 @@ async def test_numbering_and_lines() -> None:
 async def test_empty_speech_is_only_activity() -> None:
     log = SpeechLog()
     before = log.last_activity
-    # Wait for the clock to move, not a fixed time: on Python 3.12 it ticks every 15.6 ms.
+    # Wait for the clock to move, not a fixed time.
     while time.monotonic() <= before:
         pass
     log.said("")

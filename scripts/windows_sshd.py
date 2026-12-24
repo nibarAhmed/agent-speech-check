@@ -8,8 +8,6 @@ install runs only on a CI runner: it replaces any sshd service and
 writes this user's ~/.ssh.
 """
 
-from __future__ import annotations
-
 import hashlib
 import os
 import shutil

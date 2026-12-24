@@ -7,8 +7,6 @@ asc never answers it: the user does. Nothing here starts NVDA or writes its
 configuration.
 """
 
-from __future__ import annotations
-
 import os
 import sys
 from urllib.parse import quote

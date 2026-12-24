@@ -1,7 +1,5 @@
 """Thin ctypes wrappers for the few Win32 calls `asc` needs. Keep logic elsewhere."""
 
-from __future__ import annotations
-
 import ctypes
 import hashlib
 import sys
@@ -392,8 +390,7 @@ class GlobalHotkey:
             _user32.UnregisterHotKey(None, _HOTKEY_ID)
 
     def stop(self) -> None:
-        if self._thread_id:
-            _user32.PostThreadMessageW(self._thread_id, WM_QUIT, 0, 0)
+        self.post(WM_QUIT)
         self._thread.join(5)
 
     def post(self, message: int) -> None:

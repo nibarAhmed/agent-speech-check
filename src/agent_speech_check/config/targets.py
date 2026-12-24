@@ -18,8 +18,6 @@ without a table gets its defaults. `--nvda-setting` is added at
 bad table fails every command, not only the ones that use it.
 """
 
-from __future__ import annotations
-
 import json
 import sys
 from collections.abc import Mapping

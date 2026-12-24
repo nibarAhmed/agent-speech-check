@@ -8,8 +8,6 @@ exists in one place. A setting's scope says where it may live:
 A command default in `[defaults]` gives way to its flag on the command line.
 """
 
-from __future__ import annotations
-
 import difflib
 from dataclasses import dataclass, field
 from pathlib import Path

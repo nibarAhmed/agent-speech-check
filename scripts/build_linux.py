@@ -5,8 +5,6 @@ glibc it was built with or a newer one, so the release builds on an old one (man
 Prints the path of dist/agent-speech-check-linux-MACHINE.tar.gz.
 """
 
-from __future__ import annotations
-
 import os
 import sys
 import sysconfig

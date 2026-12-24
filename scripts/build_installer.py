@@ -6,8 +6,6 @@ Fee, owed only by organizations with over $10,000 a year in revenue); the build 
 it for this project. Prints the path of dist/agent-speech-check-VERSION.msi.
 """
 
-from __future__ import annotations
-
 import json
 import os
 import re

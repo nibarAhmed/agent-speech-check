@@ -6,8 +6,6 @@ close matches. Numpad keys are sent as the desktop layouts expect them, with
 Num Lock off: `Numpad5` is VK_CLEAR and KP_Begin, not VK_NUMPAD5 and KP_5.
 """
 
-from __future__ import annotations
-
 import difflib
 import functools
 import unicodedata

@@ -4,8 +4,6 @@ The help is Mallard XML. A command is a list item `Name: keys`, or `Name:` over 
 list of `Desktop: keys` and `Laptop: keys`. Keys are printed in asc's names.
 """
 
-from __future__ import annotations
-
 from dataclasses import replace
 from xml.etree import ElementTree
 

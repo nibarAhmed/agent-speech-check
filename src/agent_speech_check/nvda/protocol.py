@@ -8,8 +8,6 @@ An unknown `type` becomes `Unknown`, so a newer NVDA doesn't break `asc`.
 Anything else that doesn't fit raises `ProtocolError`.
 """
 
-from __future__ import annotations
-
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -23,11 +21,6 @@ LEADER_ID = 1
 
 
 @dataclass(frozen=True)
-class ProtocolVersion:
-    version: int
-
-
-@dataclass(frozen=True)
 class Join:
     channel: str
     connection_type: str
@@ -38,12 +31,11 @@ class Speak:
     """One utterance. `text` is the spoken strings, stripped and joined by spaces."""
 
     text: str
-    priority: int
 
 
 @dataclass(frozen=True)
-class Cancel:
-    pass
+class Activity:
+    """A sign that NVDA is busy, whose fields `asc` needs none of."""
 
 
 @dataclass(frozen=True)
@@ -59,29 +51,16 @@ class Wave:
 
 
 @dataclass(frozen=True)
-class Tone:
-    hz: float
-    length: int
-
-
-@dataclass(frozen=True)
-class PauseSpeech:
-    paused: bool
-
-
-@dataclass(frozen=True)
 class Unknown:
     type: str
 
 
-type Message = ProtocolVersion | Join | Speak | Cancel | Ping | Wave | Tone | PauseSpeech | Unknown
+type Message = Join | Speak | Activity | Ping | Wave | Unknown
 
 
 def _speak(f: Fields) -> Speak:
     strings = [item.strip() for item in f.items("sequence") if isinstance(item, str)]
-    text = " ".join(s for s in strings if s)
-    priority = f.opt_number("priority", low=0, high=1000)
-    return Speak(text, priority or 0)
+    return Speak(" ".join(s for s in strings if s))
 
 
 def _wave(f: Fields) -> Wave:
@@ -90,23 +69,16 @@ def _wave(f: Fields) -> Wave:
     return Wave(path.replace("/", "\\").rsplit("\\", 1)[-1])
 
 
-def _tone(f: Fields) -> Tone:
-    return Tone(f.real("hz"), f.number("length", low=0, high=600_000))
-
-
 def _error(f: Fields) -> Message:
     raise ProtocolError(f"NVDA reported an error: {show(f.opt_text('message') or '(no message)')}")
 
 
 _PARSERS: dict[str, Callable[[Fields], Message]] = {
-    "protocol_version": lambda f: ProtocolVersion(f.number("version", low=0, high=1000)),
+    **dict.fromkeys(("protocol_version", "cancel", "tone", "pause_speech"), lambda _f: Activity()),
     "join": lambda f: Join(f.text("channel", max_len=1024), f.text("connection_type")),
     "speak": _speak,
-    "cancel": lambda _f: Cancel(),
     "ping": lambda _f: Ping(),
     "wave": _wave,
-    "tone": _tone,
-    "pause_speech": lambda f: PauseSpeech(f.flag("switch")),
     "error": _error,
 }
 

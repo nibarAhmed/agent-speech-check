@@ -1,10 +1,11 @@
-"""`asc keys` parsing, against NVDA's real Commands Quick Reference (tests/fixtures), and
-against an Orca help page made up in its format (Orca's own pages are tested in e2e)."""
+"""`asc keys` parsing, against pages made up in NVDA's and Orca's formats
+(their own pages are tested in e2e)."""
 
 import os
 from pathlib import Path
 
 import pytest
+from tests.nvda_reference import PAGE
 
 from agent_speech_check.errors import FileUnusable, OperationalError
 from agent_speech_check.inputs.keyref import BRAILLE_DISPLAYS, Command, search
@@ -12,12 +13,10 @@ from agent_speech_check.nvda import keyref
 from agent_speech_check.orca import helper
 from agent_speech_check.orca import keyref as orca_keyref
 
-FIXTURE = Path(__file__).parents[1] / "fixtures" / "keyCommands.html"
-
 
 @pytest.fixture(scope="module")
 def commands() -> list[Command]:
-    return keyref.parse(FIXTURE.read_text(encoding="utf-8"))
+    return keyref.parse(PAGE)
 
 
 def lines(commands: list[Command], *words: str, layout: str = "desktop") -> list[str]:
@@ -25,11 +24,7 @@ def lines(commands: list[Command], *words: str, layout: str = "desktop") -> list
 
 
 def test_table_row(commands: list[Command]) -> None:
-    assert lines(commands, "report", "title") == [
-        "NVDA+t  Report title: Reports the title of the currently active window. "
-        "Pressing twice will spell the information. Pressing three times will copy it "
-        "to the clipboard"
-    ]
+    assert lines(commands, "report", "title") == ["NVDA+t  Report title: Says the window title"]
 
 
 def test_layouts_differ(commands: list[Command]) -> None:

@@ -10,8 +10,6 @@ Usage: uv run python scripts/e2e_linux.py [pytest args...]
 For example `-k watch` runs only the tests named watch.
 """
 
-from __future__ import annotations
-
 import io
 import os
 import re

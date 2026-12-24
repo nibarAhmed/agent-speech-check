@@ -1,7 +1,5 @@
 """`asc config` and `asc setup` next to a running daemon, and settings used by commands."""
 
-from __future__ import annotations
-
 import pytest
 from tests.integration.conftest import Env, run_asc
 

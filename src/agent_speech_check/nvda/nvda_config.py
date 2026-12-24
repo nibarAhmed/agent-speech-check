@@ -20,8 +20,6 @@ section is dropped. `profileTriggers.ini` is left out, because a profile that
 switches on for an app could change the synth or keyboard layout.
 """
 
-from __future__ import annotations
-
 import copy
 import re
 import shutil

@@ -1,7 +1,5 @@
 """Shared setup: every test gets its own state folder (LOCALAPPDATA) and relay port."""
 
-from __future__ import annotations
-
 import contextlib
 import itertools
 import json

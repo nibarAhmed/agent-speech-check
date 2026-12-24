@@ -5,8 +5,6 @@ The machine is known by its ssh host key and the user ssh logs in as, so an alia
 address for it match, and two users of one machine each run their own screen reader.
 """
 
-from __future__ import annotations
-
 import contextlib
 import hashlib
 import json
@@ -96,7 +94,7 @@ def _owner(path: Path) -> str:
     """The instance an owner file names, or "" if none."""
     try:
         return paths.check_instance(path.read_text(encoding="utf-8").strip())
-    except (OSError, UsageError):
+    except OSError, UsageError:
         return ""
 
 

@@ -6,8 +6,6 @@ keys and removes the state file. If a long-lived task crashes, it logs the
 error and exits rather than keep running half dead.
 """
 
-from __future__ import annotations
-
 import asyncio
 import contextlib
 import errno

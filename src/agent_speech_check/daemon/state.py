@@ -4,8 +4,6 @@ Written atomically once the daemon listens, and removed when it stops. The CLI
 proves the file is live by connecting with the token; a stale file is removed.
 """
 
-from __future__ import annotations
-
 import json
 from dataclasses import asdict, dataclass
 from pathlib import Path

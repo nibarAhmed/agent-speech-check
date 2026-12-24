@@ -45,7 +45,6 @@ def test_number_rejects_bool_and_range() -> None:
         f.number("port", low=1, high=65535)
     with pytest.raises(UsageError, match="got true"):
         f.number("b", low=0, high=1)
-    assert f.opt_number("missing", low=0, high=1) is None
 
 
 def test_real_flag_choice_items() -> None:

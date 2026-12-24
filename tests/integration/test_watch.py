@@ -1,7 +1,5 @@
 """Watch mode end to end: real CLI, real daemon process, fake NVDA over real TLS."""
 
-from __future__ import annotations
-
 import json
 import re
 import socket

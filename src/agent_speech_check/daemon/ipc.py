@@ -10,8 +10,6 @@ a fast, friendly error, the daemon because it is the authority. A wrong token
 closes the connection without a reply.
 """
 
-from __future__ import annotations
-
 import asyncio
 import hmac
 import json
@@ -318,7 +316,7 @@ async def serve_one(
             return
         writer.write(await _answer(raw, handler))
         await writer.drain()
-    except (asyncio.IncompleteReadError, asyncio.LimitOverrunError, ValueError):
+    except asyncio.IncompleteReadError, asyncio.LimitOverrunError, ValueError:
         log.info("dropped a bad IPC request")
     except ConnectionError:
         log.info("IPC client went away")

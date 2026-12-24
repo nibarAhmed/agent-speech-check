@@ -1,8 +1,6 @@
 """`asc keys`: a screen reader's commands, as `nvda/keyref.py` and `orca/keyref.py`
 read them from its own help, and the search over them."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 
 # The part of NVDA's reference that lists braille display keys. Orca's help has none.

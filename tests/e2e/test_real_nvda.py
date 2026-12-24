@@ -4,8 +4,6 @@ Never run these on a desktop where your own NVDA runs: starting a second NVDA
 restarts the running one. They skip unless ASC_E2E_NVDA names a portable NVDA.
 """
 
-from __future__ import annotations
-
 import contextlib
 import ctypes
 import json

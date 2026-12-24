@@ -1,7 +1,5 @@
 """daemon.log never holds an exception's message, which can carry speech or a request's text."""
 
-from __future__ import annotations
-
 import asyncio
 import gc
 import io

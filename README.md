@@ -113,4 +113,4 @@ Speech can include passwords and private messages, and `asc` can press keys. [SE
 
 ## License
 
-MIT (see [LICENSE](https://github.com/nibarAhmed/agent-speech-check/blob/main/LICENSE)), except one test fixture copied from NVDA, which is GPL-2: see [tests/fixtures/README.md](https://github.com/nibarAhmed/agent-speech-check/blob/main/tests/fixtures/README.md). NVDA is a trademark of NV Access. This project is not affiliated with NV Access.
+MIT (see [LICENSE](https://github.com/nibarAhmed/agent-speech-check/blob/main/LICENSE)). NVDA is a trademark of NV Access. This project is not affiliated with NV Access.

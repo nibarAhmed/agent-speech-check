@@ -13,8 +13,6 @@ scripts faults: a malformed line, an oversize line, an unknown type, a server
 Change this file only together with `docs/protocol.md`.
 """
 
-from __future__ import annotations
-
 import contextlib
 import hashlib
 import json
@@ -125,7 +123,7 @@ class FakeNvda:
             try:
                 self._connect_like_nvda()
                 self._read_loop()
-            except (OSError, ValueError):
+            except OSError, ValueError:
                 pass
             except AssertionError as failure:
                 self.failure = failure

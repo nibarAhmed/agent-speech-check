@@ -9,7 +9,7 @@ from agent_speech_check.nvda import protocol as p
 
 
 def test_join_sequence_from_nvda() -> None:
-    assert p.parse_message(b'{"type": "protocol_version", "version": 2}') == p.ProtocolVersion(2)
+    assert p.parse_message(b'{"type": "protocol_version", "version": 2}') == p.Activity()
     assert p.parse_message(
         b'{"type": "join", "channel": "k1", "connection_type": "slave"}'
     ) == p.Join("k1", "slave")
@@ -31,11 +31,11 @@ def test_speak_keeps_strings_and_strips() -> None:
             "priority": 0,
         }
     ).encode()
-    assert p.parse_message(line) == p.Speak("Recycle Bin list item focused 1 of 2", 0)
+    assert p.parse_message(line) == p.Speak("Recycle Bin list item focused 1 of 2")
 
 
 def test_speak_priority_optional() -> None:
-    assert p.parse_message(b'{"type":"speak","sequence":["hi"]}') == p.Speak("hi", 0)
+    assert p.parse_message(b'{"type":"speak","sequence":["hi"]}') == p.Speak("hi")
 
 
 def test_speak_without_sequence_is_protocol_error() -> None:
@@ -52,12 +52,9 @@ def test_wave_keeps_base_name() -> None:
 
 
 def test_small_messages() -> None:
-    assert p.parse_message(b'{"type":"cancel"}') == p.Cancel()
+    for kind in (b"cancel", b"pause_speech", b"tone"):
+        assert p.parse_message(b'{"type":"%s"}' % kind) == p.Activity()
     assert p.parse_message(b'{"type":"ping"}') == p.Ping()
-    assert p.parse_message(b'{"type":"pause_speech","switch":true}') == p.PauseSpeech(True)
-    assert p.parse_message(b'{"type":"tone","hz":440,"length":50,"left":50,"right":50}') == p.Tone(
-        440.0, 50
-    )
 
 
 def test_unknown_type_is_not_an_error() -> None:

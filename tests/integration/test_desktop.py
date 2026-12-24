@@ -5,9 +5,6 @@ running" check the machine and skip otherwise, so a developer's own NVDA is
 never touched and a clean CI machine never launches one.
 """
 
-from __future__ import annotations
-
-import shutil
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -16,10 +13,10 @@ import pytest
 from tests import fake_nvda as f
 from tests.fake_nvda import FakeNvda
 from tests.integration.conftest import Env, run_asc, start_asc
+from tests.nvda_reference import PAGE
 
 from agent_speech_check.system import processes
 
-FIXTURE = Path(__file__).parents[1] / "fixtures" / "keyCommands.html"
 NVDA_RUNNING = bool(processes.process_ids("nvda.exe"))
 
 
@@ -111,7 +108,7 @@ def test_keys_in_desktop_mode_reads_the_portable_copy(env: Env, tmp_path: Path) 
     portable = tmp_path / "portable"
     docs = portable / "documentation" / "en"
     docs.mkdir(parents=True)
-    shutil.copy(FIXTURE, docs / "keyCommands.html")
+    (docs / "keyCommands.html").write_text(PAGE, encoding="utf-8")
     env.config(f"[desktop]\nnvda_dir = '{portable.as_posix()}'\n")
     found = run_asc("keys", "report", "title", "--mode", "desktop")
     assert found.returncode == 0
