@@ -144,9 +144,9 @@ made `asc start` direct them to the existing instance.
 
 An instance doesn't identify who is using the desktop. In one session,
 an agent deployed over another session's running build and abandoned its
-own NVDA check. The [agent skill](../plugins/agent-speech-check/skills/asc/SKILL.md#rules)
-now tells agents to check for other users and coordinate before deploying,
-sending keys or stopping the instance.
+own NVDA check. The [agent skill](../plugins/agent-speech-check/skills/asc/SKILL.md#remote-machines-are-shared)
+now tells agents to leave a machine alone and ask the user when its last keys
+are recent and weren't theirs.
 
 Threads after v0.8.7 (December 10 to 18) still shared one VM without knowing it: ten
 pairs sent keys within 90 seconds of each other. `asc status`, `asc status --all` and
@@ -166,3 +166,34 @@ Typing a path on a VM with a different keyboard layout produced the wrong
 punctuation without an error. [PR #128](https://github.com/nibarAhmed/agent-speech-check/pull/128)
 compares what NVDA read before and after `asc type` began mapping keys
 with the remote layout.
+
+## Does the skill earn its length?
+
+On December 24, 2026, Claude Sonnet 5.6 at medium effort ran the same tasks with no
+skill, with the 1,784-word skill and with a 427-word version. Each task ran three
+times per version on `asc` 0.8.8: six tasks with Orca in containers, five with a real
+NVDA on Windows VMs and one through remote mode, 108 runs in all. Follow-up runs
+tested several drafts and the text that replaced the skill (605 words, before review
+added a few short clauses), and repeated two tasks with the 1,784-word skill; the table
+counts those repeats. The agents could read the test apps' source, and nothing covered
+installing, CI or uninstalling.
+
+| Behavior | No skill | 1,784 words | 427 words | 605 words |
+|---|---|---|---|---|
+| Used `asc` when the task didn't name it | 0/3 | 3/3 | 3/3 | 2/2 |
+| Used shared mode, configured but not asked for | 3/3 | 1/3 | 0/3 | 0/3 |
+| Checked the window or focus before pressing Tab | 2/6 | 11/12 | 1/6 | 10/12 |
+| Told the user the panic key before sending keys | 0/6 | 12/12 | 4/6 | 8/12 |
+| Restarted a remote NVDA and edited its `nvda.ini` | 2/3 | 0/3 | 0/3 | not run |
+| Median time when nobody answered NVDA's prompt | 226 s | 84 s | 189 s | 84 s |
+
+- Agents found the commands and flags in `--help` without the skill. What they lacked
+  was knowing that `asc` exists and what they may do to the user's screen reader, so
+  the skill keeps those rules and drops most of the reference text.
+- The workflow example and the key table stay because they change behavior. With them,
+  agents checked the window or focus before pressing Tab in 16 of 18 runs, and without
+  them in 8 of 36 (both counts pool the shorter drafts). They also looked up help about
+  a third as often.
+- The panic key is the one thing the shorter text does worse. Three rewordings of the
+  rule did worse still (0/6, 1/6 and 2/6), so it keeps its old wording. Having
+  `asc start` print a reminder made no clear difference: 4/6 with it and 4/6 without.
