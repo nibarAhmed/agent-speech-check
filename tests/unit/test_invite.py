@@ -1,8 +1,6 @@
 """The link that asks the user's own NVDA to connect. Opening it is tested
 against a real NVDA (tests/e2e), never here: it would reach the NVDA that runs."""
 
-from __future__ import annotations
-
 import sys
 import uuid
 

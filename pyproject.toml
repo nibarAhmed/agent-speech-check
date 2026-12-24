@@ -6,7 +6,7 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "nibarAhmed" }]
-requires-python = ">=3.12"
+requires-python = ">=3.15"
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",
@@ -44,9 +44,7 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/agent_speech_check"]
 
-# Only what builds the wheel, root-anchored (a bare README.md matches at any depth). The default
-# takes the whole repo, tests/fixtures too, and one fixture there is GPL-2
-# (tests/fixtures/README.md), in a package that says MIT.
+# Only what builds the wheel, root-anchored (a bare README.md matches at any depth).
 [tool.hatch.build.targets.sdist]
 include = ["/src/agent_speech_check", "/LICENSE", "/README.md", "/pyproject.toml"]
 
@@ -99,7 +97,9 @@ ignore_fail = "return_non_zero"
 
 [tool.ruff]
 line-length = 100
-target-version = "py312"
+target-version = "py315"
+# It runs on the Python of the machine Orca is on.
+per-file-target-version = { "src/agent_speech_check/orca/helper.py" = "py39" }
 src = ["src", "tests"]
 
 [tool.ruff.lint]
@@ -150,12 +150,8 @@ min_confidence = 60
 ignore_names = [
     # HTMLParser calls these hooks (keyref.py).
     "handle_starttag", "handle_endtag", "handle_data",
-    # Read only to check NVDA's message (protocol.py).
-    "hz", "paused",
     # ctypes struct fields, read by Windows (winapi.py).
     "LimitFlags",
-    # Tests post the messages Windows would send (winapi.py).
-    "post",
 ]
 
 # ---------------------------------------------------------------- deptry

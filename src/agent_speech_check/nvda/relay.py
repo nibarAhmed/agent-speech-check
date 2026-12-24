@@ -11,8 +11,6 @@ fingerprint and its user trusts it once: per mode (`paths.relay_dir`), and in re
 mode per other machine (`machine.Machine.folder`), whichever instance serves it.
 """
 
-from __future__ import annotations
-
 import asyncio
 import contextlib
 import datetime

@@ -6,8 +6,6 @@ creating the portable copy and launching it both refuse while any `nvda.exe`
 runs, and `asc` stops its NVDA by its own process handle, never with `nvda -q`.
 """
 
-from __future__ import annotations
-
 import hashlib
 import http.client
 import logging

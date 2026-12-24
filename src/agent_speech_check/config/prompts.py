@@ -5,8 +5,6 @@ What they ask and how answers are read is in `setup.py`; this module asks and
 says what happened. Only it and `cli.py` print.
 """
 
-from __future__ import annotations
-
 import os
 import sys
 from collections.abc import Callable
@@ -172,19 +170,16 @@ def _asking(question: str, choices: tuple[setup.Choice, ...]) -> Callable[[Ask, 
     return lambda ask, _mode: _ask_choice(ask, question, choices)
 
 
-# How each answer in setup.QUESTIONS is asked. One missing fails at import.
+# How each answer in setup.QUESTIONS is asked.
 _ASKERS: dict[str, Callable[[Ask, str], Any]] = {
-    field: {
-        "nvda_dir": _ask_nvda_dir,
-        "keys_layout": _asking("Which keyboard layout does your NVDA use?", setup.LAYOUTS),
-        "os": _asking("What does the other machine run?", setup.OSES),
-        "ssh": _ask_ssh,
-        "restart_orca": _asking(
-            "When your Orca lacks asc's recording secret, should asc restart it?",
-            setup.RESTART_ORCA,
-        ),
-    }[field]
-    for field in setup.LABELS
+    "nvda_dir": _ask_nvda_dir,
+    "keys_layout": _asking("Which keyboard layout does your NVDA use?", setup.LAYOUTS),
+    "os": _asking("What does the other machine run?", setup.OSES),
+    "ssh": _ask_ssh,
+    "restart_orca": _asking(
+        "When your Orca lacks asc's recording secret, should asc restart it?",
+        setup.RESTART_ORCA,
+    ),
 }
 
 

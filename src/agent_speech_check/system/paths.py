@@ -5,8 +5,6 @@ A named instance (`ASC_INSTANCE`, or `--instance`) is a whole separate home in
 `instances\\<name>`: its own config, daemon and relay certificate.
 """
 
-from __future__ import annotations
-
 import os
 import re
 import sys

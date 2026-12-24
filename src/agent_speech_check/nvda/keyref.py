@@ -6,8 +6,6 @@ Desktop key, Laptop key, or a single Key column, and Description). Each row
 remembers the heading it sits under, which searches also match.
 """
 
-from __future__ import annotations
-
 import re
 import sys
 from html.parser import HTMLParser

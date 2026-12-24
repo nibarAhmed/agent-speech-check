@@ -1,7 +1,5 @@
 """Starting and stopping the daemon. No printing: `cli.py` shows the results."""
 
-from __future__ import annotations
-
 import json
 import shutil
 import sys
@@ -105,7 +103,7 @@ def _daemon_alive(current: state.State) -> bool:
 def _still_names(folder: Path, current: state.State) -> bool:
     try:
         return state.read(folder) == current
-    except (NotRunning, DaemonUnreachable, OSError):
+    except NotRunning, DaemonUnreachable, OSError:
         return False
 
 
@@ -115,7 +113,7 @@ def _end(folder: Path, current: state.State | None = None) -> None:
     if current is None:
         try:
             current = state.read(folder)
-        except (NotRunning, DaemonUnreachable):
+        except NotRunning, DaemonUnreachable:
             # A file this asc can't read names no process to end: only the file goes.
             state.remove(folder)
             return
@@ -249,7 +247,7 @@ def _read_start_error(folder: Path) -> AscError | None:
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
         error = ipc.error_from(raw, "daemon startup error")
-    except (OSError, ValueError, AscError):
+    except OSError, ValueError, AscError:
         return None
     finally:
         path.unlink(missing_ok=True)
@@ -357,7 +355,7 @@ def stop_all(
     for folder in (folder for root in roots for folder in state.folders(root)):
         try:
             state.read(folder)
-        except (NotRunning, DaemonUnreachable):
+        except NotRunning, DaemonUnreachable:
             # Gone already, or a file that names no process to stop.
             state.remove(folder)
             continue

@@ -1,7 +1,5 @@
 """Processes, through psutil, on Windows and Linux."""
 
-from __future__ import annotations
-
 import contextlib
 import os
 import sys
@@ -24,7 +22,7 @@ def image_path(pid: int) -> Path | None:
     """The full exe path of a process. None if it's gone or won't say."""
     try:
         exe = psutil.Process(pid).exe()
-    except (psutil.NoSuchProcess, psutil.AccessDenied):
+    except psutil.NoSuchProcess, psutil.AccessDenied:
         return None
     return Path(exe) if exe else None
 

@@ -10,8 +10,6 @@ queue a write and never await, so they need no lock: nothing else can run
 between two of them, and a gesture never carries on into a new connection.
 """
 
-from __future__ import annotations
-
 import asyncio
 import contextlib
 import functools

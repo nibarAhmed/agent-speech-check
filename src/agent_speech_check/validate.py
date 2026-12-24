@@ -9,8 +9,6 @@ The caller picks the error class: `UsageError` for user input and config,
 `OperationalError` for files `asc` wrote itself (`relay.json`).
 """
 
-from __future__ import annotations
-
 from collections.abc import Iterable, Mapping
 from typing import Any
 
@@ -60,9 +58,6 @@ class Fields:
         if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
             raise self._bad(key, f"a whole number from {low} to {high}")
         return value
-
-    def opt_number(self, key: str, *, low: int, high: int) -> int | None:
-        return self.number(key, low=low, high=high) if self.has(key) else None
 
     def real(self, key: str) -> float:
         value = self.raw.get(key)

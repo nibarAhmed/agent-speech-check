@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 from scripts.e2e_linux import image, step
 
 

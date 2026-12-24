@@ -3,20 +3,18 @@
 import contextlib
 import io
 import os
-import shutil
 import sys
 import tomllib
 from pathlib import Path
 
 import pytest
+from tests.nvda_reference import PAGE
 
 from agent_speech_check.cli import main
 from agent_speech_check.config import prefs, setup
 from agent_speech_check.config.prompts import confirm_orca_restart, run_setup, say_update
 from agent_speech_check.config.targets import load
 from agent_speech_check.nvda.launcher import Release
-
-FIXTURE = Path(__file__).parents[1] / "fixtures" / "keyCommands.html"
 
 
 @pytest.fixture
@@ -368,7 +366,7 @@ def test_settings_fill_in_left_out_flags(
     monkeypatch.setattr(sys, "platform", "win32")
     folder = tmp_path / "nvda" / "documentation" / "en"
     folder.mkdir(parents=True)
-    shutil.copy(FIXTURE, folder / "keyCommands.html")
+    (folder / "keyCommands.html").write_text(PAGE, encoding="utf-8")
     run(capsys, "config", "set", "mode", "desktop")
     run(capsys, "config", "set", "nvda_dir", str(tmp_path / "nvda"))
     search = ["keys", "sleep", "mode", "toggle"]

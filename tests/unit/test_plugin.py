@@ -4,8 +4,6 @@ Claude Code updates an installed plugin only when its version changes, so a rele
 a manifest leaves Claude Code users on the old skill.
 """
 
-from __future__ import annotations
-
 import hashlib
 import json
 import tomllib

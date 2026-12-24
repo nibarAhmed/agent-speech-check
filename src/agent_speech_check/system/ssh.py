@@ -2,8 +2,6 @@
 helper shares, and one-off commands like `asc keys`. ssh's stderr stays in memory:
 it is shown in an error, never logged."""
 
-from __future__ import annotations
-
 import asyncio
 import contextlib
 import ctypes

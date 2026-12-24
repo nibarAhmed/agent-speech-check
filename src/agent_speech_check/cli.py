@@ -4,8 +4,6 @@
 errors to stderr.
 """
 
-from __future__ import annotations
-
 import argparse
 import io
 import os
@@ -564,12 +562,9 @@ def _instance_summary(root: Path) -> str:
         settings = load(root / "config.toml")
     except AscError as error:
         return f"{name}: bad config ({error.message})"
-    if "mode" in settings.data:
-        mode = settings.mode
-    elif name != "default" and len(settings.modes) == 1:
-        mode = next(iter(settings.modes))
-    else:
-        mode = settings.mode
+    mode = settings.mode
+    if "mode" not in settings.data and name != "default" and len(settings.modes) == 1:
+        (mode,) = settings.modes
     if mode == "remote":
         target = settings.resolve("remote")
         mode_text = _remote_label(target.os, target.ssh)
@@ -753,7 +748,7 @@ def _has_terminal() -> bool:
         return False
     try:
         return stdin.isatty() and (sys.platform != "win32" or winapi.is_console(stdin.fileno()))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return False
 
 
@@ -765,7 +760,7 @@ def cmd_setup(args: argparse.Namespace) -> int:
         )
     try:
         return prompts.run_setup(input, replace_without_asking=args.yes)
-    except (KeyboardInterrupt, EOFError):
+    except KeyboardInterrupt, EOFError:
         print("\nStopped, nothing saved.")
         return EXIT_INTERRUPTED
 
@@ -781,7 +776,7 @@ def cmd_uninstall(args: argparse.Namespace) -> int:
             )
         try:
             chosen = prompts.confirm_uninstall(input, planned, keep_data=keep_data)
-        except (KeyboardInterrupt, EOFError):
+        except KeyboardInterrupt, EOFError:
             print("\nNothing removed.")
             return EXIT_INTERRUPTED
         if chosen is None:

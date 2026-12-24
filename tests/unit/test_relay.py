@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import asyncio
 import json
 import shutil
@@ -106,14 +104,26 @@ def test_a_kept_protocol_error_does_not_grow_each_time_it_is_raised(tmp_path: Pa
     assert depths[0] == depths[1] == depths[2]
 
 
-@pytest.mark.parametrize("content", ["not json", '{"channel": ""}', "[]"])
-def test_a_broken_relay_file_needs_deleting_not_new_arguments(tmp_path: Path, content: str) -> None:
-    # asc wrote relay.json itself, so no argument fixes it; deleting it does.
+@pytest.mark.parametrize(
+    ("name", "content"),
+    [
+        ("relay.json", b"not json"),
+        ("relay.json", b'{"channel": ""}'),
+        ("relay.json", b"[]"),
+        ("relay.json", b'{"channel": "\xff"}'),
+        ("relay_cert.pem", b"not a cert"),
+        ("relay_key.pem", b"not a key"),
+    ],
+)
+def test_a_broken_relay_file_needs_deleting_not_new_arguments(
+    tmp_path: Path, name: str, content: bytes
+) -> None:
+    # asc wrote these itself, so no argument fixes one; deleting it does.
     relay.load_or_create(tmp_path)
-    (tmp_path / "relay.json").write_text(content, encoding="utf-8")
+    (tmp_path / name).write_bytes(content)
     with pytest.raises(OperationalError) as exc:
         relay.load_or_create(tmp_path)
-    assert str(tmp_path / "relay.json") in exc.value.message
+    assert str(tmp_path / name) in exc.value.message
     assert exc.value.hint is not None
     assert "delete" in exc.value.hint
 
@@ -133,22 +143,6 @@ def test_a_relay_folder_that_cannot_be_made_fails(tmp_path: Path) -> None:
     with pytest.raises(FileUnusable) as exc:
         relay.load_or_create(folder)
     assert str(folder) in exc.value.message
-
-
-def test_a_relay_file_that_is_not_utf8_needs_deleting(tmp_path: Path) -> None:
-    (tmp_path / "relay.json").write_bytes(b'{"channel": "\xff"}')
-    with pytest.raises(OperationalError) as exc:
-        relay.load_or_create(tmp_path)
-    assert "delete" in (exc.value.hint or "")
-
-
-def test_a_broken_relay_cert_needs_deleting(tmp_path: Path) -> None:
-    relay.load_or_create(tmp_path)
-    (tmp_path / "relay_cert.pem").write_text("not a cert", encoding="utf-8")
-    with pytest.raises(OperationalError) as exc:
-        relay.load_or_create(tmp_path)
-    assert str(tmp_path / "relay_cert.pem") in exc.value.message
-    assert "delete" in (exc.value.hint or "")
 
 
 @pytest.mark.asyncio
@@ -185,15 +179,6 @@ async def test_a_relay_serves_no_one_until_it_has_its_key(tmp_path: Path) -> Non
         writer.close()
         await writer.wait_closed()
     assert reply["type"] == "channel_joined"
-
-
-def test_a_broken_relay_key_needs_deleting(tmp_path: Path) -> None:
-    relay.load_or_create(tmp_path)
-    (tmp_path / "relay_key.pem").write_text("not a key", encoding="utf-8")
-    with pytest.raises(OperationalError) as exc:
-        relay.load_or_create(tmp_path)
-    assert str(tmp_path / "relay_key.pem") in exc.value.message
-    assert "delete" in (exc.value.hint or "")
 
 
 def test_a_relay_key_from_another_cert_needs_deleting(tmp_path: Path) -> None:

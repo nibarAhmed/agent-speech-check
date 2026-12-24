@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import pytest
 from scripts.build_installer import msi_version, require_x64
 from scripts.build_linux import linux_machine

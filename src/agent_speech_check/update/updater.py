@@ -8,8 +8,6 @@ quietly, and the tarball's version takes over the install's `current` link.
 Any other `asc` (uv, a clone, a test) never updates itself.
 """
 
-from __future__ import annotations
-
 import contextlib
 import hashlib
 import http.client
@@ -183,7 +181,7 @@ def skill_changed(seen: Path, current: str = SKILL_SHA256) -> bool:
     """Record `current` in `seen` and report True only when `seen` held another hash."""
     try:
         previous = seen.read_text(encoding="utf-8").strip()
-    except (FileNotFoundError, UnicodeDecodeError):
+    except FileNotFoundError, UnicodeDecodeError:
         previous = ""
     if previous == current:
         return False
@@ -251,7 +249,7 @@ def _marked(path: Path) -> int | None:
         raw = json.loads(path.read_text(encoding="utf-8"))
         # The start time tells a reused pid apart.
         return int(raw["pid"]) if processes.created_at(raw["pid"]) == raw["started"] else None
-    except (OSError, ValueError, TypeError, KeyError):
+    except OSError, ValueError, TypeError, KeyError:
         return None
 
 

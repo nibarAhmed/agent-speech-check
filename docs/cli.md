@@ -170,7 +170,8 @@ audio device is required: `asc` records what Orca would speak.
 
 - Requires **Orca 51 or later** (`orca --version`), plus Xvfb, openbox,
   xdotool, dbus-daemon, gdbus, and python3 3.9+ on the machine where Orca runs;
-  missing tools fail and list what is missing. Older Orca (such as 50 in
+  missing tools fail and list what is missing. The `orca` on `PATH` must be Orca's
+  own Python script, not a shell wrapper around it. Older Orca (such as 50 in
   Ubuntu 26.04 LTS) lacks the D-Bus recording service `asc` uses. Nothing needs
   to be installed on that machine for `asc` itself: `asc` streams its helper
   over stdin on each start.

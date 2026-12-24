@@ -1,7 +1,5 @@
 """Daemon._cleanup order: panic hotkey and tunnel finish before state.json goes."""
 
-from __future__ import annotations
-
 import asyncio
 import contextlib
 import os

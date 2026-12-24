@@ -4,8 +4,6 @@ localhost on Windows).
 A fake NVDA stands in for the one on the other machine.
 """
 
-from __future__ import annotations
-
 import contextlib
 import json
 import os

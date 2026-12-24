@@ -1,7 +1,5 @@
 """Uninstall an `asc` installed from a Linux release tarball."""
 
-from __future__ import annotations
-
 import contextlib
 import os
 import shutil

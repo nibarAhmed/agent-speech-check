@@ -1,7 +1,5 @@
 """Named instances: one asc per agent, each with its own config, daemon and NVDA."""
 
-from __future__ import annotations
-
 import re
 
 import pytest

@@ -1,8 +1,6 @@
 """`asc _stop_all`, how the installer stops every daemon before it replaces or removes asc, and
 `asc stop --all`, how a person does before deleting it on Linux."""
 
-from __future__ import annotations
-
 import json
 import shutil
 import socket

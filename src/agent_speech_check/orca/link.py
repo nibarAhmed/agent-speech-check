@@ -5,8 +5,6 @@ the helper's source over stdin (see `BOOTSTRAP`), so nothing is installed on the
 other machine. Its stderr stays in memory: it is shown in an error, never logged.
 """
 
-from __future__ import annotations
-
 import asyncio
 import contextlib
 import json

@@ -3,16 +3,16 @@ e2e workflow does in its throwaway container. Elsewhere asc starts no second
 Orca for a user, so with your own Orca running these fail instead.
 """
 
-from __future__ import annotations
-
 import contextlib
 import os
 import select
+import socket
 import subprocess
 import sys
 import tempfile
 import time
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import psutil
@@ -430,12 +430,6 @@ BUS_CONFIG = """<busconfig>
 <allow send_destination="*"/><allow receive_sender="*"/><allow own="*"/>
 </policy>
 </busconfig>"""
-BUS_FEATURES = (
-    "org.freedesktop.DBus",
-    "/org/freedesktop/DBus",
-    "org.freedesktop.DBus.Properties",
-    "Get",
-)
 
 
 @contextlib.contextmanager
@@ -455,25 +449,47 @@ def bus_at(tmp_path: Path, address: str) -> Iterator[str]:
         daemon.wait(10)
 
 
-def test_helper_speaks_dbus_on_each_unix_address(tmp_path: Path) -> None:
-    def answers(env: dict[str, str]) -> bool | None:
-        return helper._dbus_call_unix(env, BUS_FEATURES, ("org.freedesktop.DBus", "Features"))
+def session_on(env: dict[str, str]) -> helper.Session:
+    session = helper.Session.__new__(helper.Session)
+    unset = ("DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR")
+    session.env = {k: v for k, v in os.environ.items() if k not in unset} | env
+    return session
+
+
+def test_a_bus_without_orca_refuses_the_recording_on_each_address(tmp_path: Path) -> None:
+    def refused(env: dict[str, str]) -> bool:
+        session = session_on(env)
+        # The bus itself answers, so the refusal is about Orca, not a bus nobody reached.
+        assert session._service_owner() is None
+        names = ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.GetId")
+        assert session._dbus_call(*names) is not None
+        return not session._set_log("secret", str(tmp_path / "speech"))
 
     spaced = tmp_path / "dbus dir"
     spaced.mkdir()
     with bus_at(tmp_path, f"unix:path={spaced}/bus".replace(" ", "%20")) as printed:
-        env = {"DBUS_SESSION_BUS_ADDRESS": f"tcp:host=127.0.0.1,port=1;{printed}"}
-        assert answers(env) is True
-        session = helper.Session.__new__(helper.Session)
-        session.env = env
-        assert session._set_log("secret", str(tmp_path / "speech")) is False
-
-    name = f"asc-e2e-{os.getpid()}%2Cabstract"
-    with bus_at(tmp_path, f"unix:abstract={name}") as printed:
+        assert refused({"DBUS_SESSION_BUS_ADDRESS": f"tcp:host=127.0.0.1,port=1;{printed}"})
+    with bus_at(tmp_path, f"unix:abstract=asc-e2e-{os.getpid()}%2Cabstract") as printed:
         assert "abstract=" in printed
-        assert answers({"DBUS_SESSION_BUS_ADDRESS": printed}) is True
-
+        assert refused({"DBUS_SESSION_BUS_ADDRESS": printed})
     with bus_at(tmp_path, f"unix:path={tmp_path}/bus"):
-        runtime = {"XDG_RUNTIME_DIR": str(tmp_path)}
-        assert answers({**runtime, "DBUS_SESSION_BUS_ADDRESS": "unix:runtime=yes"}) is True
-        assert answers(runtime) is True
+        assert refused({"XDG_RUNTIME_DIR": str(tmp_path)})
+
+
+def test_a_silent_bus_times_out_and_the_secret_is_on_no_command_line(tmp_path: Path) -> None:
+    secret = "asc-e2e-secret"  # noqa: S105 - not a real one
+    if sys.platform == "win32":
+        raise RuntimeError("Linux only")
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as silent:
+        silent.bind(str(tmp_path / "bus"))
+        silent.listen(1)
+        session = session_on({"DBUS_SESSION_BUS_ADDRESS": f"unix:path={tmp_path}/bus"})
+        with ThreadPoolExecutor(1) as pool:
+            call = pool.submit(session._set_log, secret, str(tmp_path / "speech"), 5)
+            silent.settimeout(5)
+            open_call, _ = silent.accept()
+            lines = [" ".join(p.info["cmdline"] or []) for p in psutil.process_iter(["cmdline"])]
+            with open_call, pytest.raises(helper.Failed, match="Orca did not answer on D-Bus"):
+                call.result()
+    assert any("SetLogFileForTesting" in line for line in lines)
+    assert not any(secret in line for line in lines)

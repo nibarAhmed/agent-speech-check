@@ -6,8 +6,6 @@ code, and the daemon's request handler turns it into an IPC error response
 carrying `kind`.
 """
 
-from __future__ import annotations
-
 import json
 import sys
 from collections.abc import Sequence
@@ -68,7 +66,7 @@ def show(value: object) -> str:
     """A short, unambiguous rendering of a bad value for an error message."""
     try:
         text = json.dumps(value, ensure_ascii=False)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         text = repr(value)
     return text if len(text) <= _SHOW_MAX else text[: _SHOW_MAX - 3] + "..."
 

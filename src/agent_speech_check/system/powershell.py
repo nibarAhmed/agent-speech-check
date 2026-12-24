@@ -1,7 +1,5 @@
 """Running PowerShell scripts safely: single quoting and base64 `-EncodedCommand`."""
 
-from __future__ import annotations
-
 import base64
 
 

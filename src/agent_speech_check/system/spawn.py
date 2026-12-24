@@ -1,7 +1,5 @@
 """Starting asc's own background processes (the daemon, the updater)."""
 
-from __future__ import annotations
-
 import os
 import subprocess
 import sys
@@ -117,7 +115,7 @@ def _start_through_wmi(command: list[str], cwd: Path) -> int | None:
             check=True,
         )
         return int(done.stdout)
-    except (OSError, ValueError, subprocess.SubprocessError):
+    except OSError, ValueError, subprocess.SubprocessError:
         return None
 
 

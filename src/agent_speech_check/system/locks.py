@@ -1,7 +1,5 @@
 """Locks held until released or this process exits, so a crash can't leave one behind."""
 
-from __future__ import annotations
-
 import sys
 from pathlib import Path
 from typing import IO

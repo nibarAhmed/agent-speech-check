@@ -8,8 +8,6 @@ forward, so the daemon sends a mouse input that moves nothing just before it
 starts an app (see docs/findings.md, the foreground lock).
 """
 
-from __future__ import annotations
-
 from agent_speech_check.system import winapi
 
 

@@ -4,8 +4,6 @@ Shared mode is used here with a per-worker panic key: NVDA (here the fake)
 connects by itself, so keys are allowed without launching a real NVDA.
 """
 
-from __future__ import annotations
-
 import re
 from collections.abc import Iterator
 

@@ -12,8 +12,6 @@ A change is made to a copy of the data, checked by reading it back into a
 `Config`, and only then written: to a temporary file that replaces the old one.
 """
 
-from __future__ import annotations
-
 import copy
 import sys
 from collections.abc import Mapping

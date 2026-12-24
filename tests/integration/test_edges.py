@@ -1,7 +1,5 @@
 """Error paths at the edges: relay joins, a busy keyboard, and bad daemon replies."""
 
-from __future__ import annotations
-
 import contextlib
 import json
 import socket

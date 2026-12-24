@@ -5,8 +5,6 @@ joins can't be told apart from a stranger's, so its failure shows only in
 `asc status`.
 """
 
-from __future__ import annotations
-
 import sys
 from collections.abc import Iterator
 

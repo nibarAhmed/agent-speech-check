@@ -8,8 +8,6 @@ from the spoken words "focus mode" and "browse mode", which Orca says too.
 All methods run on the daemon's event loop.
 """
 
-from __future__ import annotations
-
 import asyncio
 import contextlib
 import itertools

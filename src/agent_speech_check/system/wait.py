@@ -1,7 +1,5 @@
 """Waiting for something outside asc: a file, a process, a connection."""
 
-from __future__ import annotations
-
 import time
 from collections.abc import Callable
 
