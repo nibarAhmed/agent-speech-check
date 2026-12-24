@@ -173,8 +173,10 @@ On December 24, 2026, Claude Sonnet 5.6 at medium effort ran the same tasks with
 skill, with the 1,784-word skill and with a 427-word version. Each task ran three
 times per version on `asc` 0.8.8: six tasks with Orca in containers, five with a real
 NVDA on Windows VMs and one through remote mode, 108 runs in all. Follow-up runs
-tested the text that replaced it (605 words). The agents could read the test apps'
-source, and nothing covered installing, CI or uninstalling.
+tested several drafts and the text that replaced the skill (605 words, before review
+added two short clauses), and repeated two tasks with the 1,784-word skill; the table
+counts those repeats. The agents could read the test apps' source, and nothing covered
+installing, CI or uninstalling.
 
 | Behavior | No skill | 1,784 words | 427 words | 605 words |
 |---|---|---|---|---|
@@ -190,8 +192,8 @@ source, and nothing covered installing, CI or uninstalling.
   the skill keeps those rules and drops most of the reference text.
 - The workflow example and the key table stay because they change behavior. With them,
   agents checked the window or focus before pressing Tab in 16 of 18 runs, and without
-  them in 8 of 36 runs with a shorter text. They also looked up help about a third as
-  often.
+  them in 8 of 36 (both counts pool the shorter drafts). They also looked up help about
+  a third as often.
 - The panic key is the one thing the shorter text does worse. Three rewordings of the
   rule did worse still (0/6, 1/6 and 2/6), so it keeps its old wording. Having
   `asc start` print a reminder made no clear difference: 4/6 with it and 4/6 without.

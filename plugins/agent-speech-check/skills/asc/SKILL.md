@@ -25,7 +25,8 @@ https://github.com/nibarAhmed/agent-speech-check#install.
   panic key from `asc status` before you send any.
 - Watch mode records everything the user's screen reader says: `asc stop` as soon
   as you finish.
-- Tell the user about any setting you change.
+- Tell the user about any setting you change, and never run `asc uninstall` unless
+  they ask for it.
 
 ## Remote machines are shared
 
@@ -42,7 +43,7 @@ https://github.com/nibarAhmed/agent-speech-check#install.
 - A remote NVDA that connected before rejoins within seconds of `asc start`.
 - If `asc status` still says `not connected` after that, give the user the details
   it prints, then end your turn. Don't poll: only they can connect it.
-- Only for a machine the user gave you to set up: follow
+- The one exception, for a machine the user gave you to set up: follow
   https://github.com/nibarAhmed/agent-speech-check/blob/main/docs/cli.md#remote-mode.
 
 ## Workflow
