@@ -34,6 +34,7 @@ from agent_speech_check.errors import (
     show,
 )
 from agent_speech_check.inputs.keys import Gesture, parse_gesture
+from agent_speech_check.system import paths
 from agent_speech_check.validate import Fields
 
 log = logging.getLogger(__name__)
@@ -239,8 +240,10 @@ def _exchange(port: int, payload: bytes, timeout_s: float) -> bytes:
 
 
 def _version_mismatch(theirs: object) -> DaemonUnreachable:
+    flag = paths.instance_flag()
     return DaemonUnreachable(
-        f"the running asc daemon speaks IPC version {show(theirs)}, not {IPC_VERSION}"
+        f"the running asc daemon speaks IPC version {show(theirs)}, not {IPC_VERSION}",
+        hint=f"asc stop{flag}, then asc start{flag}",
     )
 
 
